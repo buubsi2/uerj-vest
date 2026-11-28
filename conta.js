@@ -152,15 +152,17 @@
   };
   function showProfile() {
     const photo = document.querySelector('#profile-photo');
-    const photoURL = user.user_metadata?.avatar_url || user.user_metadata?.picture;
+    const isGoogle = user.app_metadata?.provider === 'google' || user.identities?.some(identity=>identity.provider==='google');
+    const photoURL = isGoogle && (user.identities?.find(identity=>identity.provider==='google')?.identity_data?.avatar_url || user.user_metadata?.avatar_url || user.user_metadata?.picture);
     const fallback = () => photo.replaceChildren(avatar.querySelector('svg').cloneNode(true));
     photo.hidden = false;
     fallback();
+    avatar.querySelector('img')?.remove();
     if (typeof photoURL === 'string' && /^https:\/\//i.test(photoURL)) {
       const image = new Image();
       image.alt = 'Foto do perfil';
       image.referrerPolicy = 'no-referrer';
-      image.onload = () => photo.replaceChildren(image);
+      image.onload = () => { photo.replaceChildren(image); const thumb=image.cloneNode();thumb.alt='';avatar.prepend(thumb); };
       image.onerror = fallback;
       image.src = photoURL;
     }
