@@ -2,6 +2,11 @@
   const config = window.studyAuthConfig;
   const dialog = document.querySelector('#account-dialog');
   const button = document.querySelector('#account-login');
+  const avatar = document.querySelector('#account-avatar');
+  const profile = document.querySelector('#account-profile');
+  const details = document.querySelector('#profile-details');
+  const profileForm = document.querySelector('#profile-form');
+  const google = document.querySelector('button[value="google"]');
   const signup = document.querySelector('#account-signup');
   const title = document.querySelector('#account-title');
   const switchMode = document.querySelector('#account-switch');
@@ -12,11 +17,7 @@
   const kinds = ['history', 'disc', 'simulations'];
   let client, user, pending = Promise.resolve();
   const configured = Boolean(config?.url && config?.key);
-  for (const provider of ['google', 'apple']) {
-    const control = form.querySelector('[value=' + provider + ']');
-    control.disabled = !config?.providers?.includes(provider);
-    if (control.disabled) control.textContent += ' (em breve)';
-  }
+  google.disabled = !config?.providers?.includes('google');
   const scope = configured ? localStorage.getItem('uerj-account-scope') : null;
   const bucket = (id, kind) => 'uerj-account-' + id + '-' + kind;
   const read = (id, kind) => JSON.parse(localStorage.getItem(bucket(id, kind)) || '{}');
@@ -37,7 +38,10 @@
       return;
     }
     if (!id) return;
-    button.textContent = 'Minha conta';
+    button.hidden = true;
+    avatar.hidden = false;
+    profile.hidden = false;
+    showProfile();
     signup.hidden = true;
     switchMode.hidden = true;
     form.hidden = true;
@@ -93,6 +97,7 @@
     const registering = mode === 'signup';
     title.textContent = user ? 'Minha conta' : registering ? 'Criar conta' : 'Entrar no UERJ·VEST';
     submit.value = mode;
+    document.querySelector('#google-label').textContent = registering ? 'Criar conta com Google' : 'Entrar com Google';
     submit.textContent = registering ? 'Criar conta' : 'Entrar';
     switchMode.textContent = registering ? 'Já tenho conta' : 'Criar conta';
     form.elements.password.value = '';
@@ -117,7 +122,7 @@
     const redirectTo = new URL('./', location.href).href;
     fieldset.disabled = true;
     try {
-      const result = action === 'google' || action === 'apple'
+      const result = action === 'google'
         ? await client.auth.signInWithOAuth({provider:action, options:{redirectTo}})
         : action === 'signup'
           ? await client.auth.signUp({email, password, options:{emailRedirectTo:redirectTo}})
@@ -131,6 +136,68 @@
     } catch {
       show('Não foi possível concluir. Confira os dados ou tente outro método.');
     } finally { fieldset.disabled = false; }
+  };
+  function showProfile() {
+    const {display_name, birthday, intended_course, full_name} = user.user_metadata || {};
+    const date = birthday?.split('-').reverse().join('/');
+    const fields = [['Nome', display_name ?? full_name], ['Aniversário', date],
+      ['Curso pretendido', intended_course], ['E-mail', user.email]];
+    details.replaceChildren();
+    for (const [label,value] of fields) {
+      const term = document.createElement('dt'), content = document.createElement('dd');
+      term.textContent = label;
+      content.textContent = value || 'Não informado';
+      details.append(term,content);
+    }
+  }
+  function openProfile(edit = false) {
+    if (!user) return;
+    setMode('login');
+    details.hidden = edit;
+    profileForm.hidden = !edit;
+    if (edit) {
+      const meta = user.user_metadata || {};
+      profileForm.elements.name.value = meta.display_name ?? meta.full_name ?? '';
+      profileForm.elements.birthday.max = new Date().toISOString().slice(0,10);
+      profileForm.elements.birthday.value = meta.birthday || '';
+      profileForm.elements.course.value = meta.intended_course || '';
+      profileForm.elements.email.value = user.email || '';
+      profileForm.elements.name.focus();
+    }
+  }
+  avatar.onclick = () => { dialog.showModal(); openProfile(); };
+  document.querySelector('#profile-edit').onclick = () => openProfile(true);
+  document.querySelector('#profile-cancel').onclick = () => openProfile();
+  document.querySelector('#profile-progress').onclick = () => {
+    dialog.close();
+    document.querySelector('#side [data-act="page:stats"]').click();
+  };
+  document.addEventListener('click', event => {
+    if (event.target.closest('#edit-progress-profile') && user) {
+      dialog.showModal();
+      openProfile(true);
+    }
+  });
+  profileForm.onsubmit = async event => {
+    event.preventDefault();
+    if (!user || profileForm.hidden) return;
+    const values = Object.fromEntries(new FormData(profileForm));
+    const email = values.email.trim();
+    const changesEmail = email.toLowerCase() !== (user.email || '').toLowerCase();
+    const saveButton = profileForm.querySelector('button');
+    saveButton.disabled = true;
+    try {
+      const update = { data: {display_name: values.name.trim(), birthday: values.birthday || null, intended_course: values.course.trim()} };
+      if (changesEmail) update.email = email;
+      const {data,error} = await client.auth.updateUser(update, {emailRedirectTo:new URL('./',location.href).href});
+      if (error) throw error;
+      user = data.user;
+      showProfile();
+      openProfile();
+      show(changesEmail ? 'Confira as mensagens de confirmação para trocar o e-mail.' : 'Perfil salvo.');
+    } catch {
+      show('Não foi possível salvar o perfil. Confira os dados e tente novamente.');
+    } finally { saveButton.disabled = false; }
   };
   signOut.onclick = async () => {
     await pending;
