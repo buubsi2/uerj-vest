@@ -115,7 +115,7 @@ function filtered(mode){
  const official=pool.filter(r=>r.origin!=='ai'),ai=pool.filter(r=>r.origin==='ai');
  if(f.mix===0)return official;
  if(f.mix===100)return ai;
- if(!official.length||!ai.length)return [];
+ if(!official.length||!ai.length)return pool;
  const n=Math.floor(Math.min(ai.length*100/f.mix,official.length*100/(100-f.mix)));
  const aiCount=Math.round(n*f.mix/100);
  let a=0,o=0;
@@ -134,7 +134,7 @@ function filterPanel(mode){
  const subjects=ordered(items.map(x=>x.subject).filter(Boolean));
  const labels=f.subject?ordered(items.filter(x=>x.subject===f.subject).flatMap(x=>x.labels)):[];
  const n=filtered(mode).length;
- return '<div class="card"><div class="filter study-filters"><label>Ano '+opts('study-year',[['','Todos os anos'],...years.map(x=>[x,x])],f.year)+'</label><label>Matéria '+opts('study-subject',[['','Todas as matérias'],...subjects],f.subject)+'</label><label>Subtópico '+opts('study-topic',[['','Todos os subtópicos'],...(f.subject?[['Outros subtópicos','Outros subtópicos']]:[]),...labels.filter(([value])=>value!=='Outros subtópicos')],f.topic).replace('<select','<select'+(f.subject?'':' disabled'))+'</label><label>Dificuldade '+opts('study-difficulty',[['','Todas as dificuldades'],['F\u00e1cil','F\u00e1cil'],['M\u00e9dia','M\u00e9dia'],['Dif\u00edcil','Dif\u00edcil']],f.difficulty)+'</label></div>'+mixControl('study-mix',f.mix)+'<div class="row">'+btn('Ver questões filtradas','filter-step:0','btn secondary',!n)+'<span class="small">'+(n?n+' questões':'Nenhuma questão para estes filtros e proporção')+'</span></div></div>';
+ return '<div class="card"><div class="filter study-filters"><label>Ano '+opts('study-year',[['','Todos os anos'],...years.map(x=>[x,x])],f.year)+'</label><label>Matéria '+opts('study-subject',[['','Todas as matérias'],...subjects],f.subject)+'</label><label>Subtópico '+opts('study-topic',[['','Todos os subtópicos'],...(f.subject?[['Outros subtópicos','Outros subtópicos']]:[]),...labels.filter(([value])=>value!=='Outros subtópicos')],f.topic).replace('<select','<select'+(f.subject?'':' disabled'))+'</label><label>Dificuldade '+opts('study-difficulty',[['','Todas as dificuldades'],['F\u00e1cil','F\u00e1cil'],['M\u00e9dia','M\u00e9dia'],['Dif\u00edcil','Dif\u00edcil']],f.difficulty)+'</label></div>'+mixControl('study-mix',f.mix)+'<p class="small">Em proporções mistas, se só houver uma fonte disponível para os filtros escolhidos, o site mostra as questões dessa fonte.</p><div class="row">'+btn('Ver questões filtradas','filter-step:0','btn secondary',!n)+'<span class="small">'+(n?n+' questões':'Nenhuma questão para estes filtros e proporção')+'</span></div></div>';
 }
 function filterStep(index){
  const f=filters[page], list=filtered(page);
@@ -407,7 +407,8 @@ function startSimulation(type,subject=''){
   const size=type==='full'?60:10;
   const wantAI=Math.round(size*simMix/100);
   const official=pool.filter(r=>r.origin!=='ai'),ai=pool.filter(r=>r.origin==='ai');
-  const items=shuffle([...fromDifferentYears(official,size-wantAI),...shuffle(ai).slice(0,wantAI)]);
+  const aiCount=simMix>0&&simMix<100?Math.min(ai.length,Math.max(wantAI,size-official.length)):wantAI;
+  const items=shuffle([...fromDifferentYears(official,size-aiCount),...shuffle(ai).slice(0,aiCount)]);
   if(items.length!==size){
     const error=$('sim-mix-error');
     if(error)error.textContent='A proporção escolhida exige mais questões do que há no acervo desta matéria.';
@@ -437,7 +438,7 @@ function simulationSetup(){
   const size=full?60:10, ai=Math.round(size*simMix/100);
   return (full?'<h2>Simulado de 60 questões</h2>':'')+
     '<div class="card sim-mix-panel">'+mixControl('sim-mix',simMix)+
-    '<p class="small" id="sim-mix-count">'+(size-ai)+' oficiais e '+ai+' de IA nesta tentativa.</p>'+
+    '<p class="small" id="sim-mix-count">Meta de '+(size-ai)+' oficiais e '+ai+' de IA. Em proporções mistas, o acervo disponível pode ajustar a divisão.</p>'+
     '<p class="small" id="sim-mix-error" role="status"></p></div>'+
     (full?btn('Começar simulado','simstart:full'):chooseSimulationSubject());
 }
