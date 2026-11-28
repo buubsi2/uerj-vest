@@ -88,7 +88,7 @@
       return Object.fromEntries(Object.entries(read(scope,kind)).map(([id,{syncAt,...value}])=>[id,value]));
     }
   };
-  const initialization = ready().catch(() => show('Não foi possível conectar ao serviço de contas.'));
+  const initialization = ready().then(() => { if (configured && client && !user && !scope) form.querySelector('fieldset').disabled = false; }).catch(() => show('Não foi possível conectar ao serviço de contas.'));
   function setMode(mode) {
     const registering = mode === 'signup';
     title.textContent = user ? 'Minha conta' : registering ? 'Criar conta' : 'Entrar no UERJ·VEST';
