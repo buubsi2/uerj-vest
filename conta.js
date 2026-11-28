@@ -1,0 +1,119 @@
+(() => {
+  const config = window.studyAuthConfig;
+  const dialog = document.querySelector('#account-dialog');
+  const button = document.querySelector('#account-button');
+  const status = document.querySelector('#account-status');
+  const form = document.querySelector('#account-form');
+  const signOut = document.querySelector('#account-out');
+  const kinds = ['history', 'disc', 'simulations'];
+  let client, user, pending = Promise.resolve();
+  const configured = Boolean(config?.url && config?.key);
+  const scope = configured ? localStorage.getItem('uerj-account-scope') : null;
+  const bucket = (id, kind) => 'uerj-account-' + id + '-' + kind;
+  const read = (id, kind) => JSON.parse(localStorage.getItem(bucket(id, kind)) || '{}');
+  const save = (id, kind, data) => localStorage.setItem(bucket(id, kind), JSON.stringify(data));
+  const show = text => { status.textContent = text; };
+  const ready = async () => {
+    if (!configured) return;
+    const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2.49.4');
+    client = createClient(config.url, config.key, { auth: { flowType: 'pkce' } });
+    const { data, error } = await client.auth.getSession();
+    if (error) throw error;
+    user = data.session?.user;
+    const id = user?.id;
+    if ((id || null) !== scope) {
+      if (id) localStorage.setItem('uerj-account-scope', id);
+      else localStorage.removeItem('uerj-account-scope');
+      location.reload();
+      return;
+    }
+    if (!id) return;
+    button.textContent = 'Minha conta';
+    form.hidden = true;
+    signOut.hidden = false;
+    const remote = {};
+    for (let offset = 0; ; offset += 500) {
+      const { data: rows, error: queryError } = await client.from('study_progress')
+        .select('kind,item_id,value').eq('user_id', id).order('kind').order('item_id').range(offset, offset + 499);
+      if (queryError) throw queryError;
+      for (const row of rows) (remote[row.kind] ||= {})[row.item_id] = row.value;
+      if (rows.length < 500) break;
+    }
+    for (const kind of kinds) {
+      const values = read(id, kind);
+      const unsynced = Object.fromEntries(Object.entries(values).filter(([key,value]) => (value.syncAt || 0) > (remote[kind]?.[key]?.syncAt || 0)));
+      for (const [key, value] of Object.entries(remote[kind] || {})) {
+        if (!values[key] || (values[key].syncAt || 0) < (value.syncAt || 0)) values[key] = value;
+      }
+      save(id, kind, values);
+      await upload(kind, unsynced);
+    }
+    show('Progresso sincronizado.');
+    window.dispatchEvent(new Event('uerj-account-synced'));
+  };
+  async function upload(kind, values) {
+    if (!user || user.id !== scope) return;
+    const entries = Object.entries(values);
+    for (let i = 0; i < entries.length; i += 100) {
+      const rows = entries.slice(i, i + 100).map(([item_id, value]) => ({user_id: scope, kind, item_id, value}));
+      const { error } = await client.from('study_progress').upsert(rows);
+      if (error) throw error;
+    }
+  }
+  window.studyAccount = {
+    scope,
+    track(kind, value) {
+      if (!scope || !kinds.includes(kind)) return;
+      const previous = read(scope, kind);
+      const changed = {};
+      for (const [id, entry] of Object.entries(value)) {
+        const { syncAt, ...old } = previous[id] || {};
+        if (JSON.stringify(old) !== JSON.stringify(entry)) changed[id] = {...entry, syncAt:Date.now()};
+      }
+      save(scope, kind, {...previous, ...changed});
+      pending = pending.then(() => upload(kind, changed)).catch(() => show('Progresso salvo neste navegador. A sincronização falhou.'));
+    },
+    items(kind) {
+      return Object.fromEntries(Object.entries(read(scope,kind)).map(([id,{syncAt,...value}])=>[id,value]));
+    }
+  };
+  const initialization = ready().catch(() => show('Não foi possível conectar ao serviço de contas.'));
+  button.onclick = () => dialog.showModal();
+  if (!configured) {
+    form.querySelector('fieldset').disabled = true;
+    show('O serviço de contas ainda precisa ser configurado. Você pode estudar como visitante.');
+  }
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (!configured) return;
+    await initialization;
+    if (!client) return;
+    const action = event.submitter?.value;
+    const fieldset = form.querySelector('fieldset');
+    const {email, password} = Object.fromEntries(new FormData(form));
+    const redirectTo = new URL('./', location.href).href;
+    fieldset.disabled = true;
+    try {
+      const result = action === 'google' || action === 'apple'
+        ? await client.auth.signInWithOAuth({provider:action, options:{redirectTo}})
+        : action === 'signup'
+          ? await client.auth.signUp({email, password, options:{emailRedirectTo:redirectTo}})
+          : await client.auth.signInWithPassword({email, password});
+      if (result.error) throw result.error;
+      if (result.data.session) {
+        localStorage.setItem('uerj-account-scope',result.data.session.user.id);
+        location.reload();
+      } else if (action === 'signup') show('Confira seu e-mail para confirmar o cadastro.');
+      form.elements.password.value = '';
+    } catch {
+      show('Não foi possível concluir. Confira os dados ou tente outro método.');
+    } finally { fieldset.disabled = false; }
+  };
+  signOut.onclick = async () => {
+    await pending;
+    const { error } = await client.auth.signOut({scope:'local'});
+    if (error) { show('Não foi possível sair. Tente novamente.'); return; }
+    localStorage.removeItem('uerj-account-scope');
+    location.reload();
+  };
+})();
