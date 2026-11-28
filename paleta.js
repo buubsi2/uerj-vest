@@ -1,5 +1,5 @@
 (() => {
-  const colors = [['purple','Roxo'],['blue','Azul'],['green','Verde'],['rose','Rosa'],['orange','Laranja'],['teal','Turquesa']];
+  const colors = [['purple','Roxo'],['blue','Azul'],['green','Verde'],['rose','Rosa'],['orange','Laranja']];
   const key = 'uerj-study-palette';
   let selected = 'purple';
   try {
@@ -20,7 +20,7 @@
       dots.className = 'palette-dots';
       dots.setAttribute('role','group');
       dots.setAttribute('aria-label','Cor do site');
-      const swatches = ['#654ad6','#2868ab','#227455','#a64470','#b05b27','#087073'];
+      const swatches = ['#654ad6','#2868ab','#227455','#a64470','#b05b27'];
       for (const [index,[value,text]] of colors.entries()) {
         const dot = document.createElement('button');
         dot.type = 'button';
