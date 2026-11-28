@@ -62,13 +62,13 @@ function filterNav(){
  return '<div class="row">'+btn('Anterior','filter-step:'+(f.index-1),'btn outline',!f.index)+'<span>'+(f.index+1)+' / '+n+'</span>'+btn('Próxima','filter-step:'+(f.index+1),'btn secondary',f.index>=n-1)+'</div>';
 }
 function downloadPage(){
- const platforms=[['Desktop','&#128187;','Instale como aplicativo no computador.','desktop'],['Android','&#128241;','Instale pelo navegador. A Play Store fica para uma atualização futura.','android'],['iOS','&#128242;','Adicione à tela de início. A App Store fica para uma atualização futura.','ios']];
- return '<h1>Download</h1><div class="grid study-tiles">'+platforms.map(([name,icon,desc,id])=>studyTile(name,icon,desc,'install:'+id,'Instalar')).join('')+'</div><p class="card" role="status" id="install-help" hidden></p>';
+ const platforms=[['Desktop','&#128187;','Instale como aplicativo no computador.','desktop'],['Android','&#128241;','Adicione à tela inicial pelo Chrome. A Play Store fica para uma atualização futura.','android'],['iOS','&#128242;','Adicione à tela de início. A App Store fica para uma atualização futura.','ios']];
+ return '<h1>Download</h1><div class="grid study-tiles download-tiles">'+platforms.map(([name,icon,desc,id])=>studyTile(name,icon,desc,'install:'+id,'Instalar')).join('')+'</div><p class="card" role="status" id="install-help" hidden></p>';
 }
 async function installStudy(platform){
  const help=document.getElementById('install-help');help.hidden=false;
  const prompt=window.studyInstallPrompt;
- if(platform!=='ios'&&prompt){
+ if(platform==='desktop'&&prompt){
   window.studyInstallPrompt=null;
   try{await prompt.prompt();help.textContent=(await prompt.userChoice).outcome==='accepted'?'Instalação solicitada.':'Instalação cancelada.';return}catch{}
  }

@@ -18,7 +18,17 @@
   let client, user, pending = Promise.resolve();
   const configured = Boolean(config?.url && config?.key);
   google.disabled = !config?.providers?.includes('google');
-  const scope = configured ? localStorage.getItem('uerj-account-scope') : null;
+  const remember = document.querySelector('#account-remember');
+  const preferenceKey = 'uerj-auth-remember';
+  const scopeKey = 'uerj-account-scope';
+  const authStorage = () => sessionStorage.getItem(preferenceKey) === 'session' ? sessionStorage : localStorage;
+  const storage = {
+    getItem: key => authStorage().getItem(key),
+    setItem: (key,value) => authStorage().setItem(key,value),
+    removeItem: key => authStorage().removeItem(key)
+  };
+  remember.checked = authStorage() === localStorage;
+  const scope = configured ? storage.getItem(scopeKey) : null;
   const bucket = (id, kind) => 'uerj-account-' + id + '-' + kind;
   const read = (id, kind) => JSON.parse(localStorage.getItem(bucket(id, kind)) || '{}');
   const save = (id, kind, data) => localStorage.setItem(bucket(id, kind), JSON.stringify(data));
@@ -26,14 +36,14 @@
   const ready = async () => {
     if (!configured) return;
     const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2.49.4');
-    client = createClient(config.url, config.key, { auth: { flowType: 'pkce' } });
+    client = createClient(config.url, config.key, { auth: { flowType: 'pkce', storage } });
     const { data, error } = await client.auth.getSession();
     if (error) throw error;
     user = data.session?.user;
     const id = user?.id;
     if ((id || null) !== scope) {
-      if (id) localStorage.setItem('uerj-account-scope', id);
-      else localStorage.removeItem('uerj-account-scope');
+      if (id) storage.setItem(scopeKey, id);
+      else storage.removeItem(scopeKey);
       location.reload();
       return;
     }
@@ -43,7 +53,7 @@
     profile.hidden = false;
     showProfile();
     signup.hidden = true;
-    switchMode.hidden = true;
+    document.querySelector('#account-entry-actions').hidden = true;
     form.hidden = true;
     signOut.hidden = false;
     const remote = {};
@@ -117,7 +127,9 @@
     if (!configured) return;
     await initialization;
     if (!client) return;
-    const action = event.submitter?.value;
+    const action = event.submitter?.value || submit.value;
+    if (remember.checked) sessionStorage.removeItem(preferenceKey);
+    else sessionStorage.setItem(preferenceKey,'session');
     const fieldset = form.querySelector('fieldset');
     const {email, password} = Object.fromEntries(new FormData(form));
     const redirectTo = new URL('./', location.href).href;
@@ -130,7 +142,7 @@
           : await client.auth.signInWithPassword({email, password});
       if (result.error) throw result.error;
       if (result.data.session) {
-        localStorage.setItem('uerj-account-scope',result.data.session.user.id);
+        storage.setItem(scopeKey,result.data.session.user.id);
         location.reload();
       } else if (action === 'signup') show('Confira seu e-mail para confirmar o cadastro.');
       form.elements.password.value = '';
@@ -227,11 +239,19 @@
       show('Não foi possível salvar o perfil. Confira os dados e tente novamente.');
     } finally { saveButton.disabled = false; }
   };
+  dialog.addEventListener('close', () => {
+    if (!user) sessionStorage.setItem('uerj-auth-welcome-dismissed','1');
+  });
+  document.querySelector('#account-guest').onclick = () => dialog.close();
+  if (configured && !scope && !sessionStorage.getItem('uerj-auth-welcome-dismissed')) {
+    setMode('login');
+    dialog.showModal();
+  }
   signOut.onclick = async () => {
     await pending;
     const { error } = await client.auth.signOut({scope:'local'});
     if (error) { show('Não foi possível sair. Tente novamente.'); return; }
-    localStorage.removeItem('uerj-account-scope');
+    storage.removeItem(scopeKey);
     location.reload();
   };
 })();
