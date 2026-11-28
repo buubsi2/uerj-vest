@@ -95,7 +95,8 @@
   const initialization = ready().then(() => { if (configured && client && !user && !scope) form.querySelector('fieldset').disabled = false; }).catch(() => show('Não foi possível conectar ao serviço de contas.'));
   function setMode(mode) {
     const registering = mode === 'signup';
-    title.textContent = user ? 'Minha conta' : registering ? 'Criar conta' : 'Entrar no UERJ·VEST';
+    title.classList.toggle('sr-only', Boolean(user));
+    title.textContent = user ? 'Perfil' : registering ? 'Criar conta' : 'Entrar no UERJ·VEST';
     submit.value = mode;
     document.querySelector('#google-label').textContent = registering ? 'Criar conta com Google' : 'Entrar com Google';
     submit.textContent = registering ? 'Criar conta' : 'Entrar';
@@ -138,6 +139,19 @@
     } finally { fieldset.disabled = false; }
   };
   function showProfile() {
+    const photo = document.querySelector('#profile-photo');
+    const photoURL = user.user_metadata?.avatar_url || user.user_metadata?.picture;
+    const fallback = () => photo.replaceChildren(avatar.querySelector('svg').cloneNode(true));
+    photo.hidden = false;
+    fallback();
+    if (typeof photoURL === 'string' && /^https:\/\//i.test(photoURL)) {
+      const image = new Image();
+      image.alt = 'Foto do perfil';
+      image.referrerPolicy = 'no-referrer';
+      image.onload = () => photo.replaceChildren(image);
+      image.onerror = fallback;
+      image.src = photoURL;
+    }
     const {display_name, birthday, intended_course, full_name} = user.user_metadata || {};
     const date = birthday?.split('-').reverse().join('/');
     const fields = [['Nome', display_name ?? full_name], ['Aniversário', date],
@@ -147,12 +161,15 @@
       const term = document.createElement('dt'), content = document.createElement('dd');
       term.textContent = label;
       content.textContent = value || 'Não informado';
-      details.append(term,content);
+      const cell = document.createElement('div');
+      cell.append(term,content);
+      details.append(cell);
     }
   }
   function openProfile(edit = false) {
     if (!user) return;
     setMode('login');
+    showProfileStats();
     details.hidden = edit;
     profileForm.hidden = !edit;
     if (edit) {
@@ -165,13 +182,24 @@
       profileForm.elements.name.focus();
     }
   }
+  function showProfileStats() {
+    const rows = Object.values(window.studyAccount.items('history'));
+    const correct = rows.filter(row => row.ok).length;
+    const metrics = [['Respondidas',rows.length], ['Acertos',correct],
+      ['Aproveitamento',rows.length ? Math.round(correct * 100 / rows.length) + '%' : '—']];
+    const area = document.querySelector('#profile-stats');
+    area.hidden = false;
+    area.replaceChildren(...metrics.map(([label,value]) => {
+      const card = document.createElement('div'), number = document.createElement('strong');
+      card.className = 'card';
+      number.textContent = value;
+      card.append(number,label);
+      return card;
+    }));
+  }
   avatar.onclick = () => { dialog.showModal(); openProfile(); };
   document.querySelector('#profile-edit').onclick = () => openProfile(true);
   document.querySelector('#profile-cancel').onclick = () => openProfile();
-  document.querySelector('#profile-progress').onclick = () => {
-    dialog.close();
-    document.querySelector('#side [data-act="page:stats"]').click();
-  };
   document.addEventListener('click', event => {
     if (event.target.closest('#edit-progress-profile') && user) {
       dialog.showModal();
@@ -194,7 +222,7 @@
       user = data.user;
       showProfile();
       openProfile();
-      show(changesEmail ? 'Confira as mensagens de confirmação para trocar o e-mail.' : 'Perfil salvo.');
+      show(changesEmail ? 'Confira as mensagens de confirmação para trocar o e-mail.' : '');
     } catch {
       show('Não foi possível salvar o perfil. Confira os dados e tente novamente.');
     } finally { saveButton.disabled = false; }
