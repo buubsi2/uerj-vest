@@ -1,0 +1,328 @@
+
+'use strict';
+const D=window.studyIndex;const $=x=>document.getElementById(x);const esc=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const link=(url,text)=>`<a href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(text)} ↗</a>`;const btn=(txt,act,cls='btn',disabled=false)=>`<button class="${cls}" data-act="${esc(act)}" ${disabled?'disabled':''}>${txt}</button>`;const tag=t=>`<span class="pill">${esc(t)}</span>`;const opts=(id,items,val)=>`<select id="${id}" aria-label="${id}">${items.map(([k,n])=>`<option value="${esc(k)}" ${String(k)===String(val)?'selected':''}>${esc(n)}</option>`).join('')}</select>`;
+let memory={};function read(k,def){try{let r=localStorage.getItem('uerj-v2-'+k);return r?JSON.parse(r):def}catch{return memory[k]??def}}function write(k,v){memory[k]=v;try{localStorage.setItem('uerj-v2-'+k,JSON.stringify(v));return true}catch{return false}}let history=read('history',{}),drafts=read('drafts',{}),responses=read('disc',{}),favorites=read('fav',{}),sessions=read('sessions',0);let essayMode='text';let page='home',bookId='17a',discId='bio',q=1,dq=1,lang='Inglês',chosen=null,reveal=false,answerMode='text',discReveal=false,essayYear=2026,zoom=false;
+const nav=[['home','⌂','Início'],['essay','▧','Redação'],['sim','◈','Simulados'],['stats','◉','Progresso']];const defaultLangs=['Inglês','Espanhol','Francês'];const booksById=new Map(D.books.map(b=>[b.id,b]));
+function key(r){return r.id+'-'+r.q+(r.lang?'-'+r.lang:'')}
+const questionsByKey=new Map(D.records.map(r=>[key(r),r]));
+const book=id=>booksById.get(id);
+function rec(id,n,l=''){const prefix=id+'-'+n;return questionsByKey.get(prefix)||questionsByKey.get(prefix+'-'+l)}
+const pageTrail=[];
+function go(p,remember=true){if(remember&&p!==page)pageTrail.push(page);if(page==='sim'&&p==='quiz'){chosen=null;reveal=false}if(page==='sim'&&p==='disc'){answerMode=responses[discId+'-'+dq]?.mode||'text';discReveal=false}page=p;if(p==='sim')restoreSimQuestion();render();window.scrollTo({top:0,behavior:'instant'})}function drawNav(){const html=nav.map(([p,g,t])=>btn(`<span class="glyph">${g}</span><span>${t}</span>`,'page:'+p,'navbtn '+(p===page?'active':''))).join('');$('side').innerHTML='<div class="side-label">Seu espaço de estudos</div>'+html+'<div class="asidefoot">UERJ·VEST<br>Projeto independente, não oficial.</div>';$('bottom').innerHTML='<span class="bottom-brand">UERJ·VEST</span>'+html}
+function counts(){let a=Object.values(history);return [a.length,a.filter(x=>x.ok).length,a.length?Math.round(a.filter(x=>x.ok).length/a.length*100):0]}function statCards(){let [a,b,c]=counts();return `<div class="stats"><div class="card"><div class="big">${a}</div><div class="small">Respondidas</div></div><div class="card"><div class="big" style="color:var(--green)">${b}</div><div class="small">Acertos</div></div><div class="card"><div class="big" style="color:var(--accent)">${a?c+'%':'—'}</div><div class="small">Aproveitamento</div></div></div>`}function progress(b){let n=bookQuestions(b).map(n=>rec(b.id,n,lang)).filter(r=>r&&(b.n===60?history[key(r)]:responses[key(r)]?.submitted)).length;return `<div class="track"><div style="width:${100*n/bookQuestions(b).length}%"></div></div><span class="small">${n} de ${bookQuestions(b).length} respondidas</span>`}
+const disciplines=[
+  ['Biologia','🧬'],['Física','⚛'],['Geografia','🌎'],['História','🏛'],
+  ['Língua Estrangeira','🌐'],['Língua Portuguesa e Literaturas','📖'],['Matemática','∑'],['Química','⚗']
+];
+let discSubject='';
+const discBooksFor=subject=>D.books.filter(b=>b.n===10&&(!subject||(b.subject||b.name.split(' · ')[1])===subject));
+function openDiscSubject(subject){
+  const first=discBooksFor(subject)[0];
+  if(!first)return;
+  discSubject=subject;
+  openBook(first.id);
+}
+function studyTile(title,icon,description,action,label){
+  return `<div class="card study-tile"><span class="tile-icon" aria-hidden="true">${icon}</span><h2>${esc(title)}</h2><p>${esc(description)}</p>${action?btn(label,action,'btn secondary'):''}</div>`;
+}
+function home(){
+  const objectives=D.books.filter(b=>b.n===60&&b.origin!=='ai').reduce((n,b)=>n+b.n,0);
+  const discTotal=discBooksFor('').reduce((n,b)=>n+bookQuestions(b).length,0);
+  const cards=disciplines.map(([name,icon],i)=>{
+    const books=discBooksFor(name);
+    return studyTile(name,icon,books.length?books.reduce((n,b)=>n+bookQuestions(b).length,0)+' questões discursivas':'Questões em breve',books.length?'subject:'+i:'','Praticar');
+  }).join('');
+  return `<div class="hero"><h1>Seu caminho para a UERJ começa aqui.</h1><p>Estude para o vestibular da UERJ com banco de questões, provas anteriores, correções, gabaritos, simulados cronometrados e prática de redação.</p>${btn('Começar a estudar →','page:quiz')}</div>${statCards()}
+    <div class="grid study-tiles home-study-tiles">
+    ${studyTile('Questões objetivas','📘',objectives+' questões oficiais e 240 geradas com IA.','page:quiz','Praticar')}
+    ${studyTile('Questões discursivas','📝',discTotal+' questões com resposta por texto ou foto.','subject:all','Resolver')}
+    ${studyTile('Redação','✍️','Pratique os temas do Exame Discursivo.','page:essay','Escrever')}
+    ${studyTile('Simulados','🎯','Pratique com questões de várias edições.','page:sim','Abrir simulados')}
+    </div><h2 class="study-heading">Disciplinas da segunda fase</h2><div class="grid study-tiles">${cards}</div>`;
+}
+const bookQuestions=b=>b.questionNumbers||Array.from({length:b.n},(_,i)=>i+1);
+function mapGrid(b,isDisc=false){return `<div class="card"><h3>Mapa da prova</h3><p class="small">Selecione a questão que quer resolver.</p><div class="numgrid">${bookQuestions(b).map(n=>{let r=rec(b.id,n,lang),h=r?history[key(r)]:null,s=r&&responses[key(r)]?.submitted;return btn(n,(isDisc?'dq:':'q:')+n,'num '+(n===(isDisc?dq:q)?'current ':'')+(isDisc?s?'saved':'':h?h.ok?'ok':'bad':''))}).join('')}</div>${progress(b)}<p class="small">${isDisc?'Roxo: resposta enviada para autocorreção.':'Verde: acerto · Rosa: erro'}</p></div>`}
+function facsimile(src,label){return `<figure class="qfigure"><img src="${esc(src)}" alt="${esc(label)}"></figure>`}
+function transcription(text){return `<div class="qparagraph transcription">${esc(text)}</div>`}
+function pieces(parts){return (parts||[]).map(x=>{
+  if(x.digital){
+    const original=x.image?facsimile(x.image,'Recorte original da prova'):'';
+    return transcription(x.digital)+(x.complex||x.partial?original:'');
+  }
+  return x.image?facsimile(x.image,'Elemento visual recortado da prova'):x.text?transcription(x.text):'';
+}).join('')}
+function visual(r){return `<div class="digital-question">${r.substitute?'<div class="notice">Exercício adaptado para estudo.</div>':''}${pieces(r.content)}</div>`}
+function contexts(r){const items=[...(r.contextKeys||[]).flatMap(k=>D.shared[k]||[]),...(r.leading||[])];return items.length?`<details class="context reading" open><summary>Consultar texto-base / material de apoio</summary><div class="digital-question">${pieces(items)}</div></details>`:''}
+function choices(r,h,shown){
+  const answers='ABCD'.split('').map((c,i)=>{
+    const o=r.options?.[i]||{};
+    const body=o.digital&&!o.complex?esc(o.digital):o.image?`<img src="${esc(o.image)}" alt="${esc(o.text||'Alternativa '+c)}">`:esc(o.text||'');
+    return btn(`<span class="letter">${c}</span><span class="optiontext">${body}</span>`,'pick:'+c,'choice '+(shown?(c===r.answer?'correct':c===h.chosen?'wrong':''):chosen===c?'selected':''),!!shown);
+  }).join('');
+  return answers;
+}
+function quiz(r=rec(bookId,q,lang)){const simulation=page==='sim',b=book(r?.id);if(!r)return '<div class="empty">Questão indisponível.</div>';let k=key(r),h=simulation?(simRun.answers[k]||{chosen:'—',ok:false}):history[k],shown=simulation?simRun.finished:reveal&&h,ex=r.reviewExplanation||D.explanations[k]||D.explanations[r.id+'-'+r.q];if(r.substitute&&!ex)ex='A divisão das etapas produtivas entre países caracteriza a fragmentação internacional da produção.';return `${simulation?simHeader(r):`<div class="eyebrow">Primeira fase</div><h1>Questões objetivas</h1><p>Leia apenas a questão selecionada. Marque uma alternativa e confirme para consultar o gabarito.</p><div class="filter">${opts('book',D.books.filter(x=>x.n===60).map(x=>[x.id,x.name]),bookId)}${b.origin==='ai'?'':opts('lang',(b.langs||defaultLangs).map(x=>[x,x]),lang)}</div>`}<div class="${simulation?'sim-study':'studygrid'}"><div class="card"><div class="row">${tag(r.subject)}${r.origin==='ai'?tag('Questão de IA'):''}${btn(favorites[k]?'★ Salva':'☆ Salvar','fav','btn outline')}</div><div class="qheader"><h2>Questão ${String(simulation?simRun.index+1:r.q).padStart(2,'0')}</h2><span class="small">${simulation?esc(b.name)+' · Q'+r.q:r.q+'/60'} ${r.lang?'· '+r.lang:''}</span></div>${contexts(r)}${visual(r)}<h3>Selecione a alternativa</h3><div class="choices">${choices(r,h,shown)}</div>${shown?`<div class="feedback ${h.ok?'correct':'wrong'}"><strong>${r.answer==='ANULADA'?'Questão anulada pela UERJ':h.chosen==='—'?'Sem resposta':h.ok?'✓ Resposta correta!':'Ainda não foi desta vez.'}</strong><p>Gabarito: <b>${r.answer}</b> · Sua resposta: ${h.chosen}</p><h3>Comentários e fontes</h3>${ex?`${transcription(ex)}<div class="source">${r.origin==='ai'?'Questão e resolução geradas com IA.':r.reviewExplanation?'Comentário publicado pela UERJ.':'Explicação de estudo elaborada para o app.'}</div>`:`${r.answer==='ANULADA'?'<p>A banca anulou esta questão no gabarito definitivo.</p>':r.commentPage?'<p>A resolução da banca está na página indicada abaixo.</p>':b.comment?'<p>Procure a questão '+r.q+' na edição comentada da banca.</p>':'<p>Esta questão tem gabarito oficial e ainda aguarda uma explicação individual.</p>'}`}<p>${b.source&&!r.substitute?link(b.source,'Consultar gabarito da UERJ'):''} ${b.comment&&!r.substitute?link(b.comment+(r.commentPage?'#page='+r.commentPage:''),r.commentPage?'Abrir comentário oficial desta questão':'Consultar comentários oficiais da prova'):''}</p></div>`:btn(simulation&&simRun.answers[k]?.chosen===chosen?'Resposta registrada':'Confirmar resposta','confirm','btn',!chosen||(simulation&&simRun.answers[k]?.chosen===chosen))}${simulation?simNavigation():`<div class="row" style="margin-top:15px">${btn('← Anterior','q:'+(q-1),'btn outline',q===1)}${shown?btn('Refazer','redo','btn secondary'):h?btn('Ver resposta anterior','review','btn secondary'):''}${btn('Próxima →','q:'+(q+1),'btn',q===60)}</div>`}</div>${simulation?simMap():mapGrid(b)}</div>`}
+const photos=new Map();
+const pendingPhotos=new Set();
+const photoErrors=new Map();
+const photoDB=new Promise((resolve,reject)=>{
+  if(!window.indexedDB){reject(new Error('IndexedDB indisponível'));return}
+  const request=indexedDB.open('uerj-aprova-fotos',1);
+  request.onupgradeneeded=()=>request.result.createObjectStore('respostas');
+  request.onsuccess=()=>resolve(request.result);
+  request.onerror=()=>reject(request.error);
+  request.onblocked=()=>reject(new Error('Banco de fotos bloqueado'));
+});
+const photoKey=()=>{
+  if(page==='essay')return 'essay-'+essayYear;
+  const r=studyRecord();
+  return r&&book(r.id).n===10?discPhotoKey(r):null;
+};
+function photoPanel(url){
+  const k=photoKey(),pending=pendingPhotos.has(k);
+  return `<div class="upload"><strong>Foto da resposta</strong><p class="small">Imagem de até 15 MB. A foto fica neste navegador.</p><input id="photoInput" type="file" accept="image/*" aria-label="Anexar foto da resposta" ${pending?'disabled':''}>${url?`<img src="${url}" alt="Foto da sua resposta">${btn('Remover foto','removephoto','btn outline',pending)}`:''}<p class="small" role="status">${pending?'Salvando alteração…':esc(photoErrors.get(k)||'')}</p></div>`;
+}
+function setPhoto(k,file){
+  if(photos.has(k))URL.revokeObjectURL(photos.get(k));
+  if(file)photos.set(k,URL.createObjectURL(file));else photos.delete(k);
+}
+const photosReady=photoDB.then(db=>new Promise((resolve,reject)=>{
+  const request=db.transaction('respostas').objectStore('respostas').openCursor();
+  request.onsuccess=()=>{
+    const cursor=request.result;
+    if(!cursor){resolve();return}
+    setPhoto(cursor.key,cursor.value);
+    cursor.continue();
+  };
+  request.onerror=()=>reject(request.error);
+}));
+photosReady.then(()=>{
+  if((photoKey()&&(page==='disc'||page==='sim')&&answerMode==='photo')||(page==='essay'&&essayMode==='photo'))render()
+}).catch(()=>{});
+async function changePhoto(k,file){
+  if(!k||pendingPhotos.has(k))return;
+  pendingPhotos.add(k);
+  photoErrors.delete(k);
+  render();
+  try{
+    await photosReady;
+    if(file){const bitmap=await createImageBitmap(file);bitmap.close()}
+    const db=await photoDB;
+    await new Promise((resolve,reject)=>{
+      const tx=db.transaction('respostas','readwrite');
+      tx.oncomplete=resolve;
+      tx.onabort=()=>reject(tx.error);
+      const store=tx.objectStore('respostas');
+      if(file)store.put(file,k);else store.delete(k);
+    });
+    setPhoto(k,file);
+  }catch{
+    photoErrors.set(k,'Não foi possível salvar a alteração. Confira se a imagem abre e se há espaço no navegador.');
+  }finally{
+    pendingPhotos.delete(k);
+    if(photoKey()===k&&(((page==='disc'||page==='sim')&&answerMode==='photo')||(page==='essay'&&essayMode==='photo')))render();
+  }
+}
+function disc(r=rec(discId,dq)){const simulation=page==='sim',b=book(r.id),s=discAnswer(r),photo=photos.get(discPhotoKey(r)),numbers=bookQuestions(b),position=numbers.indexOf(r.q);return `${simulation?simHeader(r):`<div class="eyebrow">Segunda fase</div><h1>Questões discursivas</h1><p>Resolva digitando ou anexando uma foto. Depois, compare com o padrão de resposta da UERJ.</p><div class="filter">${opts('discbook',discBooksFor(discSubject).map(x=>[x.id,x.name]),discId)}${discSubject?btn('Todas as disciplinas','subject:all','btn outline'):''}</div>`}<div class="${simulation?'sim-study':'studygrid'}"><div class="card">${tag(r.subject)}<div class="qheader"><h2>Questão ${String(simulation?simRun.index+1:r.q).padStart(2,'0')}</h2><span class="small">${simulation?esc(b.name)+' · Q'+r.q:r.q+'/10'+(b.questionNumbers?' · Caderno parcial':'')}</span></div>${contexts(r)}${visual(r)}${r.transcriptionNeedsReview?`<p class="small">Alguns caracteres da transcri??o precisam de confer?ncia. ${!simulation&&b.comment?link(b.comment+'#page='+r.page,'Ver quest?o no caderno da UERJ'):''}</p>`:''}<h3>Minha resposta</h3>${simulation&&simRun.finished?`${s.mode==='photo'&&photo?facsimile(photo,'Foto da sua resposta'):s.text?transcription(s.text):'<p>Sem resposta registrada.</p>'}`:`<div class="seg">${btn('⌨ Digitar','mode:text','btn '+(answerMode==='text'?'secondary':'outline'))}${btn('▧ Anexar foto','mode:photo','btn '+(answerMode==='photo'?'secondary':'outline'))}</div>${answerMode==='text'?`<textarea id="discText" placeholder="Escreva sua resolução e os cálculos...">${esc(s.text||'')}</textarea>`:`${photoPanel(photo)}`}<div class="row">${btn(simulation?'Registrar resposta':'Salvar e conferir padrão','discconfirm','btn',answerMode==='text'?!s.text?.trim():!photo)}${!simulation&&s.submitted&&!discReveal?btn('Ver padrão novamente','discreview','btn outline'):''}</div><div class="small" id="discStatus" style="margin-top:8px">${s.submitted?'Resposta registrada.':'Sua resposta é salva localmente quando possível.'}</div>`}${(simulation?simRun.finished:discReveal)?`<div class="feedback"><h3>Padrão de resposta</h3>${r.standardParts?.length?pieces(r.standardParts):r.standard?transcription(r.standard):'<p>Consulte o padrão no caderno da edição.</p>'}${r.substitute||!b.comment?'':`<p>${link(b.comment+(r.commentPage?'#page='+r.commentPage:''),'Consultar a resposta publicada pela UERJ')}</p>`}${b.patternIndex?`<p>${link(b.patternIndex,'Provas e padrões de resposta no portal da UERJ')}</p>`:''}<div class="source">A comparação é manual; não há nota automática nem correção de foto por IA.</div></div>`:''}${simulation?simNavigation():`<div class="row" style="margin-top:15px">${btn('← Anterior','dq:'+numbers[position-1],'btn outline',position===0)}${btn('Próxima →','dq:'+numbers[position+1],'btn',position===numbers.length-1)}</div>`}</div>${simulation?simMap():mapGrid(b,true)}</div>`}
+function essay(){let photo=photos.get('essay-'+essayYear),t=D.essays[essayYear-2009]||'Tema ainda não cadastrado',v=drafts[essayYear]||'';return `<div class="eyebrow">Oficina de escrita</div><h1>Redação</h1><p>Pratique os temas de 2009 a 2026 em um espaço mais limpo, sem links externos visíveis.</p><div class="filter">${opts('essayyear',Array.from({length:18},(_,i)=>[2026-i,'Vestibular '+(2026-i)]),essayYear)}</div><div class="grid"><div class="card">${tag('UERJ '+essayYear)}<div class="topic">${esc(t)}</div><p>Resumo temático, não a formulação literal da proposta.</p><h3 style="margin-top:18px">Textos motivadores</h3><p class="small">Textos complementares autorais, inspirados no tema da edição; não são transcrições dos textos oficiais.</p>${(D.essaySupport[essayYear-2009]||[]).map((t,i)=>`<div class="motivation"><div class="eyebrow">Texto ${i+1}</div><p>${esc(t)}</p></div>`).join('')}</div><div class="card"><h2>Checklist</h2>${['Respondi à pergunta temática?','Apresentei uma tese clara?','Desenvolvi argumentos consistentes?','Usei a obra quando pertinente?','Revisei coesão e ortografia?'].map(x=>`<label style="display:block;margin:9px 0"><input type="checkbox"> ${x}</label>`).join('')}</div></div><div class="card"><div class="row"><h2>Meu rascunho</h2><span class="wordcount" id="words">${v.trim()?v.trim().split(/\s+/).length:0} palavras</span></div><div class="seg">${btn('⌨ Digitar','essaymode:text','btn '+(essayMode==='text'?'secondary':'outline'))}${btn('▧ Anexar foto','essaymode:photo','btn '+(essayMode==='photo'?'secondary':'outline'))}</div>${essayMode==='text'?`<textarea id="essayText" style="min-height:330px" placeholder="Título, introdução, desenvolvimento e conclusão...">${esc(v)}</textarea><div class="row">${btn('Salvar rascunho','saveessay','btn')}${btn('Limpar','clearessay','btn outline')}</div><span class="small" id="essayStatus">O texto é salvo no navegador, quando disponível.</span>`:photoPanel(photo)}</div>`}
+function statsPage(){let bad=Object.entries(history).filter(([k,v])=>!v.ok),favs=Object.keys(favorites).filter(k=>favorites[k]);function rows(items){return items.length?items.map(k=>{let r=D.records.find(x=>key(x)===k);return r?`<div class="row item"><div><b>${esc(book(r.id).name)} · Q${r.q}</b><div class="small">${esc(r.lang||r.subject)}</div></div>${btn('Revisar','jump:'+k,'btn secondary')}</div>`:''}).join(''):'<p>Nenhuma questão nesta lista.</p>'}return `<div class="eyebrow">Sua evolução</div><h1>Meu progresso</h1>${statCards()}<div class="grid"><div class="card"><h2>Caderno de erros</h2>${rows(bad.map(x=>x[0]))}</div><div class="card"><h2>Favoritas</h2>${rows(favs)}</div></div><div class="card"><h2>Sessões de foco: ${sessions}</h2><p>As estatísticas ficam neste navegador.</p>${btn('Limpar histórico objetivo','clearhistory','btn outline')}</div>`}
+let simRun=read('sim-run',null),simReview=false,simIncludeAI=read('sim-ai',true),simChoosingSubject=false;
+if(!simRun?.id||!simRun.items?.length||simRun.items.some(k=>!questionsByKey.has(k)))simRun=null;
+const persistSimulation=()=>write('sim-run',simRun);
+let simMenu=false;
+if(simRun&&!simRun.finished&&!simRun.startedAt){simRun.startedAt=Date.now();persistSimulation()}
+function simulationSeconds(run){
+  return run.startedAt?Math.max(0,Math.floor(((run.finishedAt??Date.now())-run.startedAt)/1000)):null;
+}
+function simulationTime(seconds){
+  return [Math.floor(seconds/60),seconds%60].map(value=>String(value).padStart(2,'0')).join(':');
+}
+function paintSimulationClock(){
+  const clock=$('simClock');
+  if(clock&&simRun&&!simRun.finished)clock.textContent=simulationTime(simulationSeconds(simRun));
+}
+setInterval(paintSimulationClock,1000);
+function backFromStudy(){
+  if(page==='sim'&&simChoosingSubject){simChoosingSubject=false;render();window.scrollTo(0,0);return}
+  if(page==='sim'&&simReview){simReview=false;render();window.scrollTo(0,0);return}
+  if(page==='sim'&&simRun&&!simMenu){simMenu=true;render();window.scrollTo(0,0);return}
+  go(pageTrail.pop()||'home',false);
+}
+function studyRecord(){
+  if(page==='sim'&&simRun&&!simMenu&&(simReview||!simRun.finished))return questionsByKey.get(simRun.items[simRun.index]);
+  if(page==='quiz')return rec(bookId,q,lang);
+  if(page==='disc')return rec(discId,dq);
+  return null;
+}
+function discPhotoKey(r){return page==='sim'?'sim-'+simRun.id+'-'+key(r):key(r)}
+function discAnswer(r){return (page==='sim'?simRun.answers:responses)[key(r)]||{}}
+function saveDiscAnswer(r,patch){
+  const container=page==='sim'?simRun.answers:responses;
+  container[key(r)]={...discAnswer(r),...patch};
+  if(page==='sim')persistSimulation();
+  else write('disc',responses);
+}
+function restoreSimQuestion(){
+  const r=studyRecord();
+  if(!r)return;
+  chosen=simRun.answers[key(r)]?.chosen||null;
+  const a=discAnswer(r);
+  answerMode=a.mode||(photos.has(discPhotoKey(r))?'photo':'text');
+}
+function shuffle(items){
+  const copy=[...items];
+  for(let i=copy.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [copy[i],copy[j]]=[copy[j],copy[i]];
+  }
+  return copy;
+}
+const simSubjects=['Linguagens','História','Geografia','Filosofia','Sociologia','Biologia','Química','Física','Matemática'];
+const officialAreas=['Matemática','Biologia','Física','Química','Geografia','História'];
+function objectiveSubject(r){
+  if(r.origin==='ai')return r.subject;
+  if(r.lang)return 'Linguagens';
+  const b=book(r.id),q=r.q;
+  if(/^2[123]u$/.test(r.id)&&q>=19)return officialAreas[Math.floor((q-19)/7)];
+  if(/^2[0-7][ab]$/.test(r.id)&&q>=28&&q<=34)return 'Matemática';
+  return q<(b.start||17)?'Linguagens':r.subject;
+}
+function eligibleObjectives(){
+  return D.records.filter(r=>{
+    const b=book(r.id);
+    if(b.n!==60||r.substitute||!/^[ABCD]$/.test(r.answer))return false;
+    if(r.origin==='ai')return simIncludeAI;
+    return !r.lang||r.lang===((b.langs||defaultLangs).includes(lang)?lang:'Inglês');
+  });
+}
+function fromDifferentYears(pool,limit){
+  const years=new Map();
+  for(const r of pool){
+    const year=book(r.id).name.slice(0,4);
+    if(!years.has(year))years.set(year,[]);
+    years.get(year).push(r);
+  }
+  const groups=shuffle(years.values()).map(shuffle),items=[];
+  while(items.length<limit&&groups.some(group=>group.length)){
+    for(const g of groups){
+      if(g.length)items.push(g.pop());
+      if(items.length===limit)break;
+    }
+  }
+  return items;
+}
+function startSimulation(type,subject=''){
+  let items;
+  if(type==='full'){
+    const available=eligibleObjectives(),official=available.filter(r=>r.origin!=='ai');
+    const authors=available.filter(r=>r.origin==='ai');
+    const practice=simIncludeAI?['Linguagens','Ciências Humanas','Ciências da Natureza','Matemática'].flatMap(area=>shuffle(authors.filter(r=>r.area===area)).slice(0,3)):[];
+    items=shuffle([...fromDifferentYears(official,60-practice.length),...practice]);
+    if(items.length!==60)return;
+  }else if(type==='disc'){
+    const pool=discSimulationPool(subject);
+    items=fromDifferentYears(pool,10);
+    if(items.length!==10)return;
+  }else{
+    const options=eligibleObjectives().filter(r=>objectiveSubject(r)===subject);
+    const original=options.filter(r=>r.origin!=='ai'),authored=options.filter(r=>r.origin==='ai');
+    const officialCount=authored.length?Math.min(5,original.length):10;
+    const official=fromDifferentYears(original,officialCount);
+    items=shuffle([...official,...shuffle(authored).slice(0,10-official.length)]);
+    if(items.length!==10)return;
+  }
+  const startedAt=Date.now();
+  simRun={id:startedAt.toString(36),startedAt,type:type==='disc'?'disc':'obj',subject,items:items.map(key),index:0,answers:{},finished:false};
+  simChoosingSubject=false;simReview=false;simMenu=false;persistSimulation();go('sim');
+}
+function resetSimulation(){
+  if(!simRun||!confirm('Zerar o simulado? O tempo e as respostas desta tentativa serão apagados.'))return;
+  simRun=null;simMenu=false;simReview=false;simChoosingSubject=false;
+  persistSimulation();go('sim');
+}
+function confirmNewSimulation(){
+  return !simRun||simRun.finished||confirm('Começar outro simulado? As respostas desta tentativa serão substituídas.');
+}
+function launchSimulation(mode){
+  if(mode==='full'){if(confirmNewSimulation())startSimulation('full');return}
+  simMenu=true;simReview=false;simChoosingSubject=true;go('sim');
+}
+function simulationTiles(){
+  return `<div class="grid sim-types"><button class="card sim-type" data-act="simlaunch:full"><span class="tile-icon" aria-hidden="true">🎯</span><strong>Simulado de 60 questões</strong><span>Questões objetivas de várias edições, com opção de incluir questões de IA</span></button>
+    <button class="card sim-type" data-act="simlaunch:subject"><span class="tile-icon" aria-hidden="true">📚</span><strong>Simulado de 10 questões</strong><span>Escolha a matéria antes de começar</span></button></div>`;
+}
+function discSimulationPool(subject){
+  const ids=new Set(discBooksFor(subject).map(b=>b.id));
+  return D.records.filter(r=>ids.has(r.id)&&!r.substitute);
+}
+function chooseSimulationSubject(){
+  const disc=disciplines.map(([name],i)=>{
+    const available=discSimulationPool(name).length>=10;
+    return btn(esc(name)+(available?'':' · Em breve'),'simdisc:'+i,'btn outline',!available);
+  }).join('');
+  return `<div class="card sim-subjects"><h2>Qual matéria você quer praticar?</h2>
+    <h3>Disciplinas da segunda fase</h3><div class="subject-buttons">${disc}</div></div>`;
+}
+function moveSimulation(index){
+  if(!simRun||index<0||index>=simRun.items.length)return;
+  simRun.index=index;persistSimulation();go('sim');
+}
+function simHeader(r){
+  return `<div class="row"><h1>Simulado</h1>${simRun.finished?'':`<span class="pill">Tempo decorrido <time id="simClock">${simulationTime(simulationSeconds(simRun))}</time></span>`}</div><p>${simRun.type==='obj'?'Questões objetivas':'Questões discursivas'}${simRun.subject?' · '+esc(simRun.subject):''} · ${simRun.index+1} de ${simRun.items.length}${r.origin==='ai'?' · Questão de IA':''}</p>`;
+}
+function simNavigation(){
+  const i=simRun.index,n=simRun.items.length;
+  return `<div class="row sim-actions">${btn('← Anterior','simstep:'+(i-1),'btn outline',i===0)}${btn('Próxima →','simstep:'+(i+1),'btn secondary',i===n-1)}${btn('Zerar simulado','simreset','btn outline')}${simRun.finished?btn('Ver resultado','simfinish','btn outline'):btn('Finalizar','simfinish')}</div>`;
+}
+function simMap(){
+  const cells=simRun.items.map((k,i)=>{
+    const a=simRun.answers[k],answered=!!(a?.chosen||a?.submitted);
+    const state=simRun.finished&&a?.chosen?(a.ok?'ok':'bad'):(answered?'saved':'');
+    return btn(i+1,'simstep:'+i,'num '+state+(i===simRun.index?' current':''));
+  }).join('');
+  return `<div class="card"><h3>Questões do simulado</h3><div class="numgrid">${cells}</div></div>`;
+}
+function simPage(){
+  if(!simRun||simMenu)return `<h1>Simulados</h1>${simRun?btn(simRun.finished?'Ver último resultado':'Retomar simulado','simresume','btn outline')+btn('Zerar simulado','simreset','btn outline'):''}${simChoosingSubject?chooseSimulationSubject():simulationTiles()}
+  <div class="card sim-setting"><label for="simAI">Incluir questões feitas com IA</label><input type="checkbox" id="simAI" role="switch" aria-describedby="simAIStatus" ${simIncludeAI?'checked':''}><p class="small" id="simAIStatus">${simIncludeAI?'O simulado de 60 inclui 12 das 240 questões de IA.':'Os sorteios usam somente questões oficiais.'}</p></div>`;
+  if(simRun.finished&&!simReview){
+    const answers=simRun.items.map(k=>simRun.answers[k]);
+    const count=answers.filter(a=>a?.chosen||a?.submitted).length;
+    const correct=answers.filter(a=>a?.ok).length;
+    const elapsed=simulationSeconds(simRun);
+    const rate=elapsed>0?(60*count/elapsed).toLocaleString('pt-BR',{maximumFractionDigits:2}):null;
+    const timing=elapsed===null?'':`<p>Tempo total <strong>${simulationTime(elapsed)}</strong></p>
+      <p>${rate===null?'Ritmo indisponível para uma tentativa com menos de um segundo.':`Ritmo médio <strong>${rate} questões respondidas por minuto</strong>`}</p>`;
+    return `<h1>Resultado do simulado</h1><div class="card"><h2>${simRun.type==='obj'?correct+' de '+simRun.items.length+' acertos':count+' de '+simRun.items.length+' respostas registradas'}</h2><p>${simRun.items.length-count} sem resposta.</p>${timing}<div class="row">${btn('Revisar questões','simreview')}${btn('Zerar simulado','simreset','btn outline')}${btn('Novo simulado','simnew','btn secondary')}</div></div>`;
+  }
+  const r=studyRecord();
+  return simRun.type==='obj'?quiz(r):disc(r);
+}
+function render(){drawNav();$('main').innerHTML=(page==='home'?'':`<div class="row" style="margin-bottom:12px">${btn('← Voltar','studyback','btn outline')}</div>`)+({home,quiz,disc,essay,sim:simPage,stats:statsPage}[page])()+`<div class="footer">UERJ·VEST · aplicação independente. Imagens: cadernos enviados pelo estudante. Correções: materiais da UERJ e resumos de estudo identificados.</div>`;}
+function openBook(id){let b=book(id);if(b.n===60){bookId=id;setLanguage();q=1;chosen=null;reveal=false;go('quiz')}else{discId=id;dq=bookQuestions(b)[0];answerMode=responses[id+'-'+dq]?.mode||(photos.has(id+'-'+dq)?'photo':'text');discReveal=false;go('disc')}}function setLanguage(){const allowed=book(bookId).langs||defaultLangs;if(!allowed.includes(lang))lang='Inglês'}function setQ(n){q=Math.max(1,Math.min(60,n));chosen=null;reveal=false;zoom=false;render();window.scrollTo({top:0,behavior:'instant'})}function setDQ(n){dq=bookQuestions(book(discId)).includes(n)?n:bookQuestions(book(discId))[0];discReveal=false;answerMode=responses[discId+'-'+dq]?.mode||(photos.has(discId+'-'+dq)?'photo':'text');zoom=false;render();window.scrollTo({top:0,behavior:'instant'})}
+document.addEventListener('click',e=>{let x=e.target.closest('[data-act]');if(!x||x.disabled)return;let [a,v]=x.dataset.act.split(':');let r=studyRecord();switch(a){case'simreset':resetSimulation();return;case'studyback':backFromStudy();return;case'simresume':simMenu=false;simChoosingSubject=false;go('sim');return;case'subject':openDiscSubject(v==='all'?'':disciplines[Number(v)][0]);return;case'simlaunch':launchSimulation(v);return;case'simobj':startSimulation('subject',simSubjects[Number(v)]);return;case'simdisc':if(confirmNewSimulation())startSimulation('disc',disciplines[Number(v)][0]);return;case'simback':simChoosingSubject=false;go('sim');return;case'simstep':moveSimulation(+v);return;case'simfinish':if(!simRun.finished){simRun.finishedAt=Date.now();simRun.finished=true}simReview=false;persistSimulation();go('sim');return;case'simreview':simReview=true;moveSimulation(simRun.index);return;case'simnew':simRun=null;simMenu=false;simReview=false;simChoosingSubject=false;persistSimulation();go('sim');return;case'page':go(v);return;case'open':openBook(v);return;case'focus':openFocus();return;case'q':setQ(+v);return;case'dq':setDQ(+v);return;case'pick':chosen=v;reveal=false;render();return;case'confirm':if(chosen&&page==='sim'){simRun.answers[key(r)]={chosen,ok:chosen===r.answer};persistSimulation();render();return}if(chosen){history[key(r)]={chosen,ok:r.answer==='ANULADA'||chosen===r.answer};write('history',history);reveal=true;render();document.querySelector('.feedback')?.scrollIntoView({block:'nearest',behavior:'smooth'})}return;case'redo':chosen=null;reveal=false;break;case'review':reveal=true;break;case'fav':favorites[key(r)]=!favorites[key(r)];write('fav',favorites);break;case'zoom':zoom=!zoom;break;case'mode':answerMode=v;break;case'essaymode':essayMode=v;break;case'removephoto':changePhoto(photoKey(),null);return;case'discconfirm':saveDiscAnswer(r,{submitted:true,mode:answerMode});if(page!=='sim')discReveal=true;break;case'discreview':discReveal=true;break;case'saveessay':$('essayStatus').textContent=write('drafts',drafts)?'Rascunho salvo.':'Não foi possível salvar o texto no navegador.';return;case'clearessay':if(!confirm('Apagar este rascunho?'))return;drafts[essayYear]='';write('drafts',drafts);break;case'clearhistory':if(!confirm('Limpar histórico de respostas objetivas?'))return;history={};write('history',history);break;case'jump':{let rr=D.records.find(y=>key(y)===v);if(rr){bookId=rr.id;q=rr.q;if(rr.lang)lang=rr.lang;setLanguage();chosen=null;reveal=!!history[v];go('quiz')}return}}render()});
+document.addEventListener('change',e=>{let el=e.target;if(el.id==='simAI'){simIncludeAI=el.checked;write('sim-ai',simIncludeAI);render()}else if(el.id==='book'){bookId=el.value;setLanguage();setQ(1)}else if(el.id==='lang'){lang=el.value;setQ(q)}else if(el.id==='discbook'){discId=el.value;setDQ(1)}else if(el.id==='essayyear'){essayYear=+el.value;render()}else if(el.id==='photoInput'){const file=el.files?.[0];if(!file)return;if(!file.type.startsWith('image/')||file.size>15*1024*1024){alert('Selecione uma imagem de até 15 MB.');el.value='';return}changePhoto(photoKey(),file)}});
+document.addEventListener('input',e=>{let el=e.target;if(el.id==='discText'){saveDiscAnswer(studyRecord(),{text:el.value,...(page==='sim'?{submitted:false}:{})});let b=document.querySelector('[data-act="discconfirm"]');if(b)b.disabled=!el.value.trim()}else if(el.id==='essayText'){drafts[essayYear]=el.value;write('drafts',drafts);$('words').textContent=(el.value.trim()?el.value.trim().split(/\s+/).length:0)+' palavras'}});
+let dark=read('dark',false);function theme(){document.documentElement.classList.toggle('dark',dark);$('themeToggle').textContent=dark?'☀':'☾';$('themeToggle').setAttribute('aria-label',dark?'Ativar modo claro':'Ativar modo escuro')}$('themeToggle').onclick=()=>{dark=!dark;write('dark',dark);theme()};
+let total=1500,left=1500,deadline=0,timerInt=null,done=false;const fmt=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');function paintTimer(){$('timer').textContent=fmt(left);$('clock').textContent=fmt(left);$('timerFill').style.width=(100*(1-left/total))+'%';$('startFocus').disabled=!!timerInt;$('pauseFocus').disabled=!timerInt;$('timerState').textContent=done?'Tempo concluído! Faça uma pausa.':left===0?'Cronômetro zerado.':timerInt?'Sessão em andamento.':'Escolha uma duração ou continue de onde parou.'}function stopTimer(){if(timerInt)clearInterval(timerInt);timerInt=null}function tick(){left=Math.max(0,Math.ceil((deadline-Date.now())/1000));if(left===0){stopTimer();if(!done&&total!==300){sessions++;write('sessions',sessions)}done=true;if(page==='stats')render()}paintTimer()}function openFocus(){$('focusModal').classList.add('open');$('closeFocus').focus();paintTimer()}function closeFocus(){$('focusModal').classList.remove('open');$('focusToggle').focus()}$('focusToggle').onclick=openFocus;$('closeFocus').onclick=closeFocus;$('focusModal').onclick=e=>{if(e.target===$('focusModal'))closeFocus()};document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('focusModal').classList.contains('open'))closeFocus()});function setDuration(minutes){stopTimer();total=left=minutes*60;done=false;paintTimer()}
+function showCustomDuration(visible){
+  $('focusDuration').hidden=!visible;
+  $('customFocus').setAttribute('aria-expanded',String(visible));
+  if(visible)$('focusMinutes').focus();
+}
+document.querySelectorAll('[data-min]').forEach(button=>button.onclick=()=>{
+  showCustomDuration(false);
+  setDuration(Number(button.dataset.min));
+});
+$('customFocus').onclick=()=>showCustomDuration($('focusDuration').hidden);
+$('focusMinutes').value=read('focus-minutes','');
+$('focusDuration').onsubmit=event=>{
+  event.preventDefault();
+  const field=$('focusMinutes'),minutes=field.valueAsNumber;
+  if(!field.reportValidity()||!Number.isInteger(minutes))return;
+  setDuration(minutes);
+  write('focus-minutes',minutes);
+  showCustomDuration(false);
+  $('startFocus').focus();
+};
+$('startFocus').onclick=()=>{if(timerInt)return;if(!left)left=total;done=false;deadline=Date.now()+left*1000;timerInt=setInterval(tick,200);paintTimer()};$('pauseFocus').onclick=()=>{if(timerInt)tick();stopTimer();paintTimer()};$('resetFocus').onclick=()=>{stopTimer();left=total;done=false;paintTimer()};$('zeroFocus').onclick=()=>{stopTimer();left=0;done=false;paintTimer()};theme();render();paintTimer();
