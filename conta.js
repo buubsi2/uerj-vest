@@ -12,6 +12,11 @@
   const kinds = ['history', 'disc', 'simulations'];
   let client, user, pending = Promise.resolve();
   const configured = Boolean(config?.url && config?.key);
+  for (const provider of ['google', 'apple']) {
+    const control = form.querySelector('[value=' + provider + ']');
+    control.disabled = !config?.providers?.includes(provider);
+    if (control.disabled) control.textContent += ' (em breve)';
+  }
   const scope = configured ? localStorage.getItem('uerj-account-scope') : null;
   const bucket = (id, kind) => 'uerj-account-' + id + '-' + kind;
   const read = (id, kind) => JSON.parse(localStorage.getItem(bucket(id, kind)) || '{}');
