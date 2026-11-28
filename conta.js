@@ -1,7 +1,11 @@
 (() => {
   const config = window.studyAuthConfig;
   const dialog = document.querySelector('#account-dialog');
-  const button = document.querySelector('#account-button');
+  const button = document.querySelector('#account-login');
+  const signup = document.querySelector('#account-signup');
+  const title = document.querySelector('#account-title');
+  const switchMode = document.querySelector('#account-switch');
+  const submit = document.querySelector('#account-submit');
   const status = document.querySelector('#account-status');
   const form = document.querySelector('#account-form');
   const signOut = document.querySelector('#account-out');
@@ -29,6 +33,8 @@
     }
     if (!id) return;
     button.textContent = 'Minha conta';
+    signup.hidden = true;
+    switchMode.hidden = true;
     form.hidden = true;
     signOut.hidden = false;
     const remote = {};
@@ -78,7 +84,19 @@
     }
   };
   const initialization = ready().catch(() => show('Não foi possível conectar ao serviço de contas.'));
-  button.onclick = () => dialog.showModal();
+  function setMode(mode) {
+    const registering = mode === 'signup';
+    title.textContent = user ? 'Minha conta' : registering ? 'Criar conta' : 'Entrar no UERJ·VEST';
+    submit.value = mode;
+    submit.textContent = registering ? 'Criar conta' : 'Entrar';
+    switchMode.textContent = registering ? 'Já tenho conta' : 'Criar conta';
+    form.elements.password.value = '';
+    form.elements.password.autocomplete = registering ? 'new-password' : 'current-password';
+    form.elements.password.minLength = registering ? 8 : 0;
+  }
+  button.onclick = () => { setMode('login'); dialog.showModal(); };
+  signup.onclick = () => { setMode('signup'); dialog.showModal(); };
+  switchMode.onclick = () => setMode(submit.value === 'signup' ? 'login' : 'signup');
   if (!configured) {
     form.querySelector('fieldset').disabled = true;
     show('O serviço de contas ainda precisa ser configurado. Você pode estudar como visitante.');
