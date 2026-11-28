@@ -242,7 +242,11 @@
   dialog.addEventListener('close', () => {
     if (!user) sessionStorage.setItem('uerj-auth-welcome-dismissed','1');
   });
-  document.querySelector('#account-guest').onclick = () => dialog.close();
+  document.querySelector('#account-guest').onclick = () => {
+    dialog.close();
+    window.dispatchEvent(new Event('uerj-enter-home'));
+    window.scrollTo(0,0);
+  };
   if (configured && !scope && !sessionStorage.getItem('uerj-auth-welcome-dismissed')) {
     setMode('login');
     dialog.showModal();
