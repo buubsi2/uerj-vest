@@ -61,13 +61,13 @@
   });
   const base = './dados-2fb35c292e/';
   let pending;
-  const files = ['indice.js', ...Array.from({length: 7}, (_, i) => 'questoes-' + i + '.js')];
+  const files = ['indice.js', ...Array.from({length: 8}, (_, i) => 'questoes-' + i + '.js')];
   const loads = new Map();
   function load(file) {
     if (loads.has(file)) return loads.get(file);
     const promise = new Promise((resolve, reject) => {
       const script = document.createElement('script');
-      script.src = base + file + "?v=banco1520";
+      script.src = base + file + "?v=desafio1240";
       script.onload = resolve;
       script.onerror = () => { script.remove(); reject(new Error(file)); };
       document.head.append(script);
@@ -138,5 +138,5 @@
 <div class="row account-switch"><button type="button" class="btn outline" id="account-out">Sair</button></div>
 </section>
 </dialog>
-<script src="./paleta.js" defer></script><script src="./conta-config.js" defer></script><script src="./conta.js?v=banco1520" defer></script>
+<script src="./paleta.js" defer></script><script src="./conta-config.js" defer></script><script src="./conta.js?v=desafio1240" defer></script>
 </body></html>
