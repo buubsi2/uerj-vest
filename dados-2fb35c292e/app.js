@@ -565,25 +565,34 @@ function competitiveTop(current){
 }
 function competitivePage(){
  const {levels,summarize}=window.studyCompetitive;
- const {current,previous,ongoing,streak}=summarize(history,read('simulations',{}));
+ const {current,previous}=summarize(history,read('simulations',{}));
  const date=day=>new Date(day*86400000).toLocaleDateString('pt-BR',{timeZone:'UTC'});
  const period=week=>date(week)+' a '+date(week+6);
- const percent=value=>new Intl.NumberFormat('pt-BR',{maximumFractionDigits:1}).format(value)+'%';
- const metric=result=>`${result.answers} respondidas · ${result.correct} acertos (${percent(result.accuracy)}) · sequência de ${result.streak} dia(s)`;
- const divisions=[['prata','Prata'],['ouro','Ouro'],['diamante','Diamante'],['mestre','Mestre']];
- const cards=divisions.map(([badge,name])=>`<section class="rank-division rank-division-${badge}"><h3>${name}</h3>
- <ul class="rank-levels">${levels.filter(rank=>rank.badge===badge).map(rank=>{
+ const ranked=Boolean(current.rank.badge);
+ const ladder=ranked?levels:[current.rank,...levels];
+ const position=ladder.indexOf(current.rank);
+ const start=position<2?position:position-2;
+ const max=Math.max(start,ladder.length-5);
+ const cards=ladder.map((rank,index)=>{
   const selected=rank===current.rank;
-  return `<li class="rank-slot${selected?' rank-current':''}"${selected?' aria-current="true"':''}>${competitiveBadge(rank)}<strong>${esc(rank.name)}</strong><small>${rank.answers} questões · ${rank.accuracy}%<br>${rank.streak} ${rank.streak===1?'dia seguido':'dias seguidos'}</small></li>`;
- }).join('')}</ul></section>`).join('');
+  return `<li class="rank-slot rank-${rank.badge||'unranked'}${selected?' rank-current':''}"${selected?' aria-current="true"':''}${index<start||index>=start+5?' hidden':''}>${competitiveBadge(rank)}<strong>${esc(rank.name)}</strong>${rank.badge?`<small>${rank.answers} questões · ${rank.accuracy}%<br>${rank.streak} ${rank.streak===1?'dia seguido':'dias seguidos'}</small>`:''}${selected?'<span class="rank-current-label">Atual</span>':''}</li>`;
+ }).join('');
  const earned=previous.slice(1).reverse().filter(item=>item.rank.badge);
  const timeline=[...earned,current].filter(item=>item.rank.badge).map(item=>`<figure${item===current?' aria-current="true"':''}>${competitiveBadge(item.rank)}<figcaption>${esc(item.rank.name)}<br><small>${date(item.week)}</small></figcaption></figure>`).join('');
  return `<div class="competitive"><h1>Competitivo</h1><p>Seu elo é atualizado às segundas, à meia-noite de Brasília.</p>
- <section class="card rank-path"><div class="rank-path-heading"><h2>Escada de elos</h2>${tag('Elo atual · '+current.rank.name)}</div><div class="rank-divisions">${cards}</div></section>
- <section class="card"><h2>Top 10 melhores do elo</h2><p class="small">${esc(current.rank.name)} · ${period(current.week)} · por questões respondidas</p>${competitiveTop(current)}</section>
- <section class="card"><h2>Elos anteriores</h2>${earned.length?`<div class="rank-timeline">${timeline}</div>`:'<p>Nenhum emblema de semanas anteriores.</p>'}</section>
- <section class="card"><h2>Semana em andamento</h2><p>${period(ongoing.week)} · ${metric(ongoing)}</p><p>Projeção: <strong>${esc(ongoing.rank.name)}</strong> · Sequência atual: <strong>${streak} dia(s)</strong></p></section></div>`;
+ <section class="card rank-path"><div class="rank-path-heading"><h2>Escada de elos</h2>${tag('Elo atual · '+current.rank.name)}</div>
+ <ul id="rank-strip" class="rank-levels">${cards}</ul>
+ <div class="rank-slider"><span aria-hidden="true">‹</span><input type="range" id="rank-scroll" min="0" max="${max}" value="${start}" aria-label="Navegar pela escada de elos" aria-controls="rank-strip" aria-valuetext="A partir de ${esc(ladder[start].name)}"><span aria-hidden="true">›</span></div></section>
+ <section class="card rank-leaderboard"><div class="rank-board-heading"><span aria-hidden="true">🏆</span><div><h2>Top 10 melhores do elo</h2><p class="small">${esc(current.rank.name)} · ${period(current.week)} · por questões respondidas</p></div></div>${competitiveTop(current)}</section>
+ <section class="card"><h2>Elos anteriores</h2>${earned.length?`<div class="rank-timeline">${timeline}</div>`:'<p>Nenhum emblema de semanas anteriores.</p>'}</section></div>`;
 }
+document.addEventListener('input',event=>{
+ const slider=event.target;
+ if(slider.id!=='rank-scroll')return;
+ const first=Number(slider.value),cards=$('rank-strip').children;
+ for(const [index,card] of Array.from(cards).entries())card.hidden=index<first||index>=first+5;
+ slider.setAttribute('aria-valuetext','A partir de '+cards[first].querySelector('strong').textContent);
+});
 function essayProgress(){
  const draftsByTheme=new Set(Object.keys(drafts));
  for(const key of photos.keys())if(key.startsWith('essay-'))draftsByTheme.add(key.slice(6));
