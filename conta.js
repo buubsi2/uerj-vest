@@ -166,10 +166,11 @@
       image.onerror = fallback;
       image.src = photoURL;
     }
-    const {display_name, birthday, intended_course, full_name} = user.user_metadata || {};
+    const {display_name, birthday, intended_course, intended_campus, full_name} = user.user_metadata || {};
     const date = birthday?.split('-').reverse().join('/');
     const fields = [['Nome', display_name ?? full_name], ['Aniversário', date],
-      ['Curso pretendido', intended_course], ['E-mail', user.email]];
+      ['Curso pretendido', intended_course], ['Unidade pretendida', intended_campus],
+      ['Elo', 'Sem classificação'], ['E-mail', user.email]];
     details.replaceChildren();
     for (const [label,value] of fields) {
       const term = document.createElement('dt'), content = document.createElement('dd');
@@ -191,7 +192,16 @@
       profileForm.elements.name.value = meta.display_name ?? meta.full_name ?? '';
       profileForm.elements.birthday.max = new Date().toISOString().slice(0,10);
       profileForm.elements.birthday.value = meta.birthday || '';
-      profileForm.elements.course.value = meta.intended_course || '';
+      const course = profileForm.elements.course;
+      course.querySelector('[data-legacy]')?.remove();
+      const savedCourse = meta.intended_course || '';
+      if (savedCourse && !Array.from(course.options).some(option => option.value === savedCourse)) {
+        const legacy = new Option(savedCourse, savedCourse);
+        legacy.dataset.legacy = '';
+        course.add(legacy);
+      }
+      course.value = savedCourse;
+      profileForm.elements.campus.value = meta.intended_campus || '';
       profileForm.elements.email.value = user.email || '';
       profileForm.elements.name.focus();
     }
@@ -229,7 +239,7 @@
     const saveButton = profileForm.querySelector('button');
     saveButton.disabled = true;
     try {
-      const update = { data: {display_name: values.name.trim(), birthday: values.birthday || null, intended_course: values.course.trim()} };
+      const update = { data: {display_name: values.name.trim(), birthday: values.birthday || null, intended_course: values.course.trim(), intended_campus: values.campus || null} };
       if (changesEmail) update.email = email;
       const {data,error} = await client.auth.updateUser(update, {emailRedirectTo:new URL('./',location.href).href});
       if (error) throw error;
