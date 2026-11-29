@@ -68,7 +68,20 @@
       const values = read(id, kind);
       const unsynced = Object.fromEntries(Object.entries(values).filter(([key,value]) => (value.syncAt || 0) > (remote[kind]?.[key]?.syncAt || 0)));
       for (const [key, value] of Object.entries(remote[kind] || {})) {
-        if (!values[key] || (values[key].syncAt || 0) < (value.syncAt || 0)) values[key] = value;
+        const local = values[key];
+        const latest = !local || (local.syncAt || 0) < (value.syncAt || 0) ? value : local;
+        values[key] = latest;
+        if (kind !== 'history' || !local?.rankWeeks) continue;
+        const rankWeeks = {...value.rankWeeks};
+        for (const [week, attempt] of Object.entries(local.rankWeeks)) {
+          if (!rankWeeks[week] || rankWeeks[week].time > attempt.time) rankWeeks[week] = attempt;
+        }
+        values[key] = {...latest,rankWeeks};
+        const remoteWeeks = value.rankWeeks || {};
+        if (Object.keys(rankWeeks).some(week => rankWeeks[week].time !== remoteWeeks[week]?.time)) {
+          values[key].syncAt = Date.now();
+          unsynced[key] = values[key];
+        }
       }
       save(id, kind, values);
       await upload(kind, unsynced);
@@ -206,16 +219,9 @@
     }
   }
   function profileRank() {
-    const answers = Object.values(window.studyAccount.items('history'));
-    const correct = answers.filter(answer => answer.ok).length;
-    const levels = [
-      ['Prata 1','prata',20,10], ['Prata 2','prata',50,28], ['Prata 3','prata',100,60],
-      ['Ouro 1','ouro',150,95], ['Ouro 2','ouro',225,150], ['Ouro 3','ouro',325,225],
-      ['Diamante 1','diamante',450,325], ['Diamante 2','diamante',600,450],
-      ['Diamante 3','diamante',800,620], ['Mestre','mestre',1000,800]
-    ];
-    const level = levels.findLast(([, ,attempts,hits]) => answers.length >= attempts && correct >= hits);
-    return {name:level?.[0] || 'Sem classificação',badge:level?.[1]};
+    return window.studyCompetitive.summarize(
+      window.studyAccount.items('history'), window.studyAccount.items('simulations')
+    ).current.rank;
   }
   const coursesByCampus = {
     "Maracanã": [

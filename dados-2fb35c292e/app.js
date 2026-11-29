@@ -165,7 +165,7 @@ async function installStudy(platform){
  }
  help.textContent={desktop:'No Chrome ou Edge, abra o menu do navegador e escolha Instalar página como app.',android:'No Chrome para Android, abra o menu e toque em Adicionar à tela inicial ou Instalar aplicativo.',ios:'No Safari, toque em Compartilhar, depois em Adicionar à Tela de Início e em Adicionar.'}[platform];
 }
-const nav=[['home','⌂','Início'],['essay','▧','Redação'],['sim','◈','Simulados'],['flash','▤','Flash-cards'],['lessons','▷','Mini videoaulas'],['stats','◉','Progresso'],['download','&#8595;','Download']];const defaultLangs=['Inglês','Espanhol','Francês'];const booksById=new Map(D.books.map(b=>[b.id,b]));
+const nav=[['home','⌂','Início'],['essay','▧','Redação'],['sim','◈','Simulados'],['flash','▤','Flash-cards'],['lessons','▷','Mini videoaulas'],['stats','◉','Progresso'],['competitive','♜','Competitivo'],['download','&#8595;','Download']];const defaultLangs=['Inglês','Espanhol','Francês'];const booksById=new Map(D.books.map(b=>[b.id,b]));
 function key(r){return r.id+'-'+r.q+(r.lang?'-'+r.lang:'')}
 const questionsByKey=new Map(D.records.map(r=>[key(r),r]));
 const book=id=>booksById.get(id);
@@ -524,6 +524,33 @@ function flashCardsPage(){
 function miniLessonsPage(){
  return '<h1>Mini videoaulas</h1><section class="card"><p>Nenhuma videoaula disponível por enquanto.</p></section>';
 }
+function saveObjectiveResult(record){
+ const id=key(record),time=Date.now();
+ const {day,monday}=window.studyCompetitive;
+ const rankWeeks={...history[id]?.rankWeeks};
+ const week=monday(day(time));
+ // Anuladas rendem progresso normal, mas não entram na classificação.
+ if(record.answer!=='ANULADA'&&!rankWeeks[week])rankWeeks[week]={time,ok:chosen===record.answer};
+ history[id]={chosen,ok:record.answer==='ANULADA'||chosen===record.answer,rankWeeks};
+ write('history',history);
+}
+function competitivePage(){
+ const {levels,summarize}=window.studyCompetitive;
+ const {current,previous,ongoing,streak}=summarize(history,read('simulations',{}));
+ const date=day=>new Date(day*86400000).toLocaleDateString('pt-BR',{timeZone:'UTC'});
+ const period=week=>date(week)+' a '+date(week+6);
+ const percent=value=>new Intl.NumberFormat('pt-BR',{maximumFractionDigits:1}).format(value)+'%';
+ const metric=result=>`${result.answers} respondidas · ${result.correct} acertos (${percent(result.accuracy)}) · sequência de ${result.streak} dia(s)`;
+ const position=levels.indexOf(current.rank);
+ const badge=current.rank.badge?`<img class="rank-badge" src="./emblemas/${current.rank.badge}.png" alt="">`:'';
+ const rows=levels.map((level,index)=>`<tr${index===position?' class="current"':''}><th scope="row">${esc(level.name)}</th><td>${level.answers}</td><td>${level.accuracy}%</td><td>${level.streak}</td><td>${index===position?'Atual':index<position?'Abaixo':'Acima'}</td></tr>`).join('');
+ return `<h1>Competitivo</h1><p>Seu elo é atualizado à meia-noite de segunda-feira, no horário de Brasília, com os resultados da semana anterior.</p>
+ <div class="grid"><section class="card"><h2>Elo atual</h2><p>${badge}<strong>${esc(current.rank.name)}</strong></p><p>${period(current.week)}</p><p>${metric(current)}</p></section>
+ <section class="card"><h2>Semana em andamento</h2><p>${period(ongoing.week)}</p><p>${metric(ongoing)}</p><p>Projeção: <strong>${esc(ongoing.rank.name)}</strong></p><p>Sequência atual: <strong>${streak} dia(s)</strong></p></section></div>
+ <section class="card"><h2>Elos e requisitos</h2><p>Vale a primeira resposta a cada questão objetiva na semana, incluindo simulados objetivos concluídos. A sequência semanal é o maior número de dias consecutivos com atividade válida na semana.</p>
+ <div class="rank-table"><table><thead><tr><th>Elo</th><th>Respondidas</th><th>Acertos</th><th>Dias seguidos</th><th>Posição</th></tr></thead><tbody>${rows}</tbody></table></div></section>
+ <section class="card"><h2>Elos anteriores</h2>${previous.length>1?`<ul>${previous.slice(1).map(item=>`<li>${period(item.week)} · ${esc(item.rank.name)} · ${metric(item)}</li>`).join('')}</ul>`:'<p>Nenhum elo anterior registrado.</p>'}</section>`;
+}
 function essayProgress(){
  const draftsByTheme=new Set(Object.keys(drafts));
  for(const key of photos.keys())if(key.startsWith('essay-'))draftsByTheme.add(key.slice(6));
@@ -555,9 +582,9 @@ function simPage(){
   return simRun.type==='obj'?quiz(r):disc(r);
 }
 let lastRenderedPage;
-function render(){const changed=lastRenderedPage!==page;lastRenderedPage=page;$('main').classList.toggle('page-enter',changed);drawNav();window.renderStudyPalette?.();$('main').innerHTML=(['home','essay'].includes(page)?'':`<div class="row" style="margin-bottom:12px">${btn('← Voltar','studyback','btn outline')}</div>`)+((page==='quiz'||page==='disc')?filterPanel(page):'')+((page==='quiz'||page==='disc')&&!filtered(page).length?'':({home,quiz,disc,essay,sim:simPage,flash:flashCardsPage,lessons:miniLessonsPage,stats:statsPage,download:downloadPage}[page])())+`<div class="footer">UERJ·VEST · aplicação independente. Imagens: cadernos enviados pelo estudante. Correções: materiais da UERJ e resumos de estudo identificados.</div>`;}
+function render(){const changed=lastRenderedPage!==page;lastRenderedPage=page;$('main').classList.toggle('page-enter',changed);drawNav();window.renderStudyPalette?.();$('main').innerHTML=(['home','essay'].includes(page)?'':`<div class="row" style="margin-bottom:12px">${btn('← Voltar','studyback','btn outline')}</div>`)+((page==='quiz'||page==='disc')?filterPanel(page):'')+((page==='quiz'||page==='disc')&&!filtered(page).length?'':({home,quiz,disc,essay,sim:simPage,flash:flashCardsPage,lessons:miniLessonsPage,stats:statsPage,competitive:competitivePage,download:downloadPage}[page])())+`<div class="footer">UERJ·VEST · aplicação independente. Imagens: cadernos enviados pelo estudante. Correções: materiais da UERJ e resumos de estudo identificados.</div>`;}
 function openBook(id){for(const f of Object.values(filters)){f.active=false;f.year='';f.topic='';f.subject='';}let b=book(id);if(b.n===60){bookId=id;setLanguage();q=bookQuestions(b)[0];chosen=null;reveal=false;go('quiz')}else{discId=id;dq=bookQuestions(b)[0];answerMode=responses[id+'-'+dq]?.mode||(photos.has(id+'-'+dq)?'photo':'text');discReveal=false;go('disc')}}function setLanguage(){const allowed=book(bookId).langs||defaultLangs;if(!allowed.includes(lang))lang='Inglês'}function setQ(n){q=bookQuestions(book(bookId)).includes(n)?n:bookQuestions(book(bookId))[0];chosen=null;reveal=false;zoom=false;render();window.scrollTo({top:0,behavior:'instant'})}function setDQ(n){dq=bookQuestions(book(discId)).includes(n)?n:bookQuestions(book(discId))[0];discReveal=false;answerMode=responses[discId+'-'+dq]?.mode||(photos.has(discId+'-'+dq)?'photo':'text');zoom=false;render();window.scrollTo({top:0,behavior:'instant'})}
-document.addEventListener('click',e=>{let x=e.target.closest('[data-act]');if(!x||x.disabled)return;let [a,v]=x.dataset.act.split(':');let r=studyRecord();switch(a){case'essay-practice-start':startEssay();return;case'essay-practice-mode':practiceEssay.mode=v;render();return;case'essay-practice-send':sendEssay();return;case'essay-practice-cancel':practiceEssay=null;render();return;case'simstart':startSimulation(v);return;case'install':installStudy(v);return;case'filter-step':filterStep(+v);return;case'filter-close':filters[page].active=false;render();return;case'simreset':resetSimulation();return;case'studyback':backFromStudy();return;case'simresume':simMenu=false;simChoosingSubject=false;go('sim');return;case'subject':openDiscSubject(v==='all'?'':disciplines[Number(v)][0]);return;case'simlaunch':launchSimulation(v);return;case'simobj':startSimulation('subject',simSubjects[Number(v)]);return;case'simdisc':if(confirmNewSimulation())startSimulation('disc',disciplines[Number(v)][0]);return;case'simback':simChoosingSubject=false;go('sim');return;case'simstep':moveSimulation(+v);return;case'simfinish':if(!simRun.finished){simRun.finishedAt=Date.now();simRun.finished=true;const attempts=read('simulations',{});attempts[simRun.id]={...simRun};write('simulations',attempts)}simReview=false;persistSimulation();go('sim');return;case'simreview':simReview=true;moveSimulation(simRun.index);return;case'simnew':simRun=null;simMenu=false;simReview=false;simChoosingSubject=false;persistSimulation();go('sim');return;case'page':go(v);return;case'open':openBook(v);return;case'focus':openFocus();return;case'q':setQ(+v);return;case'dq':setDQ(+v);return;case'pick':chosen=v;reveal=false;render();return;case'confirm':if(chosen&&page==='sim'){simRun.answers[key(r)]={chosen,ok:chosen===r.answer};persistSimulation();render();return}if(chosen){history[key(r)]={chosen,ok:r.answer==='ANULADA'||chosen===r.answer};write('history',history);reveal=true;render();document.querySelector('.feedback')?.scrollIntoView({block:'nearest',behavior:'smooth'})}return;case'redo':chosen=null;reveal=false;break;case'review':reveal=true;break;case'fav':favorites[key(r)]=!favorites[key(r)];write('fav',favorites);break;case'zoom':zoom=!zoom;break;case'mode':answerMode=v;break;case'essaymode':essayMode=v;break;case'removephoto':changePhoto(photoKey(),null);return;case'discconfirm':saveDiscAnswer(r,{submitted:true,mode:answerMode});if(page!=='sim')discReveal=true;break;case'discreview':discReveal=true;break;case'saveessay':$('essayStatus').textContent=write('drafts',drafts)?'Rascunho salvo.':'Não foi possível salvar o texto no navegador.';return;case'clearessay':if(!confirm('Apagar este rascunho?'))return;drafts[essayYear]='';write('drafts',drafts);break;case'clearhistory':if(!confirm('Limpar histórico de respostas objetivas?'))return;history={};write('history',history);break;case'jump':{filters.quiz.active=false;let rr=D.records.find(y=>key(y)===v);if(rr){bookId=rr.id;q=rr.q;if(rr.lang)lang=rr.lang;setLanguage();chosen=null;reveal=!!history[v];go('quiz')}return}}render()});
+document.addEventListener('click',e=>{let x=e.target.closest('[data-act]');if(!x||x.disabled)return;let [a,v]=x.dataset.act.split(':');let r=studyRecord();switch(a){case'essay-practice-start':startEssay();return;case'essay-practice-mode':practiceEssay.mode=v;render();return;case'essay-practice-send':sendEssay();return;case'essay-practice-cancel':practiceEssay=null;render();return;case'simstart':startSimulation(v);return;case'install':installStudy(v);return;case'filter-step':filterStep(+v);return;case'filter-close':filters[page].active=false;render();return;case'simreset':resetSimulation();return;case'studyback':backFromStudy();return;case'simresume':simMenu=false;simChoosingSubject=false;go('sim');return;case'subject':openDiscSubject(v==='all'?'':disciplines[Number(v)][0]);return;case'simlaunch':launchSimulation(v);return;case'simobj':startSimulation('subject',simSubjects[Number(v)]);return;case'simdisc':if(confirmNewSimulation())startSimulation('disc',disciplines[Number(v)][0]);return;case'simback':simChoosingSubject=false;go('sim');return;case'simstep':moveSimulation(+v);return;case'simfinish':if(!simRun.finished){simRun.finishedAt=Date.now();simRun.finished=true;const attempts=read('simulations',{});attempts[simRun.id]={...simRun};write('simulations',attempts)}simReview=false;persistSimulation();go('sim');return;case'simreview':simReview=true;moveSimulation(simRun.index);return;case'simnew':simRun=null;simMenu=false;simReview=false;simChoosingSubject=false;persistSimulation();go('sim');return;case'page':go(v);return;case'open':openBook(v);return;case'focus':openFocus();return;case'q':setQ(+v);return;case'dq':setDQ(+v);return;case'pick':chosen=v;reveal=false;render();return;case'confirm':if(chosen&&page==='sim'){simRun.answers[key(r)]={chosen,ok:chosen===r.answer,time:Date.now()};persistSimulation();render();return}if(chosen){saveObjectiveResult(r);reveal=true;render();document.querySelector('.feedback')?.scrollIntoView({block:'nearest',behavior:'smooth'})}return;case'redo':chosen=null;reveal=false;break;case'review':reveal=true;break;case'fav':favorites[key(r)]=!favorites[key(r)];write('fav',favorites);break;case'zoom':zoom=!zoom;break;case'mode':answerMode=v;break;case'essaymode':essayMode=v;break;case'removephoto':changePhoto(photoKey(),null);return;case'discconfirm':saveDiscAnswer(r,{submitted:true,mode:answerMode});if(page!=='sim')discReveal=true;break;case'discreview':discReveal=true;break;case'saveessay':$('essayStatus').textContent=write('drafts',drafts)?'Rascunho salvo.':'Não foi possível salvar o texto no navegador.';return;case'clearessay':if(!confirm('Apagar este rascunho?'))return;drafts[essayYear]='';write('drafts',drafts);break;case'clearhistory':if(!confirm('Limpar histórico de respostas objetivas?'))return;history={};write('history',history);break;case'jump':{filters.quiz.active=false;let rr=D.records.find(y=>key(y)===v);if(rr){bookId=rr.id;q=rr.q;if(rr.lang)lang=rr.lang;setLanguage();chosen=null;reveal=!!history[v];go('quiz')}return}}render()});
 document.addEventListener('input',event=>{
  const input=event.target;
  if(input.id!=='sim-mix'&&input.id!=='study-mix')return;
@@ -590,6 +617,15 @@ $('focusDuration').onsubmit=event=>{
 };
 $('startFocus').onclick=()=>{if(timerInt)return;if(!left)left=total;done=false;deadline=Date.now()+left*1000;timerInt=setInterval(tick,200);paintTimer()};$('pauseFocus').onclick=()=>{if(timerInt)tick();stopTimer();paintTimer()};$('resetFocus').onclick=()=>{stopTimer();left=total;done=false;paintTimer()};$('zeroFocus').onclick=()=>{stopTimer();left=0;done=false;paintTimer()};theme();render();paintTimer();
 
+let competitiveDate=window.studyCompetitive.day(Date.now());
+function refreshCompetitiveDate(){
+ const date=window.studyCompetitive.day(Date.now());
+ if(date===competitiveDate)return;
+ competitiveDate=date;
+ if(page==='competitive')render();
+}
+setInterval(refreshCompetitiveDate,1000);
+document.addEventListener('visibilitychange',refreshCompetitiveDate);
 window.addEventListener('uerj-account-synced',()=>{history=read('history',{});responses=read('disc',{});render()});
 
 window.addEventListener('uerj-enter-home',()=>{pageTrail.length=0;go('home',false)});
