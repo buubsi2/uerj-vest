@@ -570,16 +570,16 @@ function competitivePage(){
  const period=week=>date(week)+' a '+date(week+6);
  const percent=value=>new Intl.NumberFormat('pt-BR',{maximumFractionDigits:1}).format(value)+'%';
  const metric=result=>`${result.answers} respondidas · ${result.correct} acertos (${percent(result.accuracy)}) · sequência de ${result.streak} dia(s)`;
- const position=levels.indexOf(current.rank);
- const cards=[-2,-1,0,1,2].map(offset=>{
-  const rank=offset===0?current.rank:levels[position+offset];
-  const heading=offset===0?'Elo atual':Math.abs(offset)+(offset<0?' abaixo':' acima');
-  return `<section class="rank-slot${offset===0?' rank-current':''}${!rank?' rank-empty':''}"><h2>${heading}</h2>${competitiveBadge(rank)}<strong>${rank?esc(rank.name):'—'}</strong>${rank?.answers?`<small>${rank.answers} questões<br>${rank.accuracy}% · ${rank.streak} dia(s) seguidos</small>`:''}</section>`;
- }).join('');
+ const divisions=[['prata','Prata'],['ouro','Ouro'],['diamante','Diamante'],['mestre','Mestre']];
+ const cards=divisions.map(([badge,name])=>`<section class="rank-division rank-division-${badge}"><h3>${name}</h3>
+ <ul class="rank-levels">${levels.filter(rank=>rank.badge===badge).map(rank=>{
+  const selected=rank===current.rank;
+  return `<li class="rank-slot${selected?' rank-current':''}"${selected?' aria-current="true"':''}>${competitiveBadge(rank)}<strong>${esc(rank.name)}</strong><small>${rank.answers} questões · ${rank.accuracy}%<br>${rank.streak} ${rank.streak===1?'dia seguido':'dias seguidos'}</small></li>`;
+ }).join('')}</ul></section>`).join('');
  const earned=previous.slice(1).reverse().filter(item=>item.rank.badge);
  const timeline=[...earned,current].filter(item=>item.rank.badge).map(item=>`<figure${item===current?' aria-current="true"':''}>${competitiveBadge(item.rank)}<figcaption>${esc(item.rank.name)}<br><small>${date(item.week)}</small></figcaption></figure>`).join('');
  return `<div class="competitive"><h1>Competitivo</h1><p>Seu elo é atualizado às segundas, à meia-noite de Brasília.</p>
- <div class="rank-neighbors">${cards}</div>
+ <section class="card rank-path"><div class="rank-path-heading"><h2>Escada de elos</h2>${tag('Elo atual · '+current.rank.name)}</div><div class="rank-divisions">${cards}</div></section>
  <section class="card"><h2>Top 10 melhores do elo</h2><p class="small">${esc(current.rank.name)} · ${period(current.week)} · por questões respondidas</p>${competitiveTop(current)}</section>
  <section class="card"><h2>Elos anteriores</h2>${earned.length?`<div class="rank-timeline">${timeline}</div>`:'<p>Nenhum emblema de semanas anteriores.</p>'}</section>
  <section class="card"><h2>Semana em andamento</h2><p>${period(ongoing.week)} · ${metric(ongoing)}</p><p>Projeção: <strong>${esc(ongoing.rank.name)}</strong> · Sequência atual: <strong>${streak} dia(s)</strong></p></section></div>`;
