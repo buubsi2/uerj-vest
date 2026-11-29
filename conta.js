@@ -100,6 +100,13 @@
   }
   window.studyAccount = {
     scope,
+    async competitiveTop(elo) {
+      await initialization;
+      if (!user || user.id !== scope) throw new Error('Conta indisponível');
+      const {data,error} = await client.rpc('competitive_top10',{p_elo:elo});
+      if (error) throw error;
+      return data;
+    },
     track(kind, value) {
       if (!scope || !kinds.includes(kind)) return;
       const previous = read(scope, kind);
