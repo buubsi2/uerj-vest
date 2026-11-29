@@ -167,15 +167,23 @@
       image.src = photoURL;
     }
     const {display_name, birthday, intended_course, intended_campus, full_name} = user.user_metadata || {};
+    const rank = profileRank();
     const date = birthday?.split('-').reverse().join('/');
     const fields = [['Nome', display_name ?? full_name], ['Aniversário', date],
       ['Curso pretendido', intended_course], ['Unidade pretendida', intended_campus],
-      ['Elo', 'Sem classificação'], ['E-mail', user.email]];
+      ['Elo', rank.name], ['E-mail', user.email]];
     details.replaceChildren();
     for (const [label,value] of fields) {
       const term = document.createElement('dt'), content = document.createElement('dd');
       term.textContent = label;
       content.textContent = value || 'Não informado';
+      if (label === 'Elo' && rank.badge) {
+        const image = document.createElement('img');
+        image.src = './emblemas/' + rank.badge + '.png';
+        image.alt = '';
+        image.className = 'rank-badge';
+        content.prepend(image);
+      }
       const cell = document.createElement('div');
       cell.append(term,content);
       details.append(cell);
@@ -192,20 +200,149 @@
       profileForm.elements.name.value = meta.display_name ?? meta.full_name ?? '';
       profileForm.elements.birthday.max = new Date().toISOString().slice(0,10);
       profileForm.elements.birthday.value = meta.birthday || '';
-      const course = profileForm.elements.course;
-      course.querySelector('[data-legacy]')?.remove();
-      const savedCourse = meta.intended_course || '';
-      if (savedCourse && !Array.from(course.options).some(option => option.value === savedCourse)) {
-        const legacy = new Option(savedCourse, savedCourse);
-        legacy.dataset.legacy = '';
-        course.add(legacy);
-      }
-      course.value = savedCourse;
       profileForm.elements.campus.value = meta.intended_campus || '';
-      profileForm.elements.email.value = user.email || '';
+      updateCourseOptions(meta.intended_course);
       profileForm.elements.name.focus();
     }
   }
+  function profileRank() {
+    const answers = Object.values(window.studyAccount.items('history'));
+    const correct = answers.filter(answer => answer.ok).length;
+    const levels = [
+      ['Prata 1','prata',20,10], ['Prata 2','prata',50,28], ['Prata 3','prata',100,60],
+      ['Ouro 1','ouro',150,95], ['Ouro 2','ouro',225,150], ['Ouro 3','ouro',325,225],
+      ['Diamante 1','diamante',450,325], ['Diamante 2','diamante',600,450],
+      ['Diamante 3','diamante',800,620], ['Mestre','mestre',1000,800]
+    ];
+    const level = levels.findLast(([, ,attempts,hits]) => answers.length >= attempts && correct >= hits);
+    return {name:level?.[0] || 'Sem classificação',badge:level?.[1]};
+  }
+  const coursesByCampus = {
+    "Maracanã": [
+      "Administração",
+      "Arqueologia",
+      "Artes Visuais",
+      "Ciência da Computação",
+      "Ciências Atuariais",
+      "Ciências Contábeis",
+      "Ciências Econômicas",
+      "Ciências Sociais",
+      "Comunicação Social",
+      "Direito",
+      "Educação Física",
+      "Engenharia Ambiental e Sanitária",
+      "Engenharia Cartográfica",
+      "Engenharia Civil",
+      "Engenharia de Energias Renováveis",
+      "Engenharia de Produção",
+      "Engenharia Elétrica",
+      "Engenharia Mecânica",
+      "Engenharia Química",
+      "Estatística",
+      "Filosofia",
+      "Física",
+      "Fisioterapia",
+      "Geografia",
+      "Geologia",
+      "História",
+      "História da Arte",
+      "Jornalismo",
+      "Letras",
+      "Letras - Inglês",
+      "Letras - Port / Alemão",
+      "Letras - Port / Espanhol",
+      "Letras - Port / Francês",
+      "Letras - Port / Grego",
+      "Letras - Port / Italiano",
+      "Letras - Port / Japonês",
+      "Letras - Port / Latim",
+      "Letras - Port / Literatura",
+      "Matemática",
+      "Nutrição",
+      "Oceanografia",
+      "Pedagogia",
+      "Psicologia",
+      "Química",
+      "Relações Internacionais",
+      "Relações Públicas",
+      "Serviço Social",
+      "Turismo"
+    ],
+    "Petrópolis": [
+      "Arquitetura e Urbanismo"
+    ],
+    "Zona Oeste – Campo Grande": [
+      "Ciência da Computação",
+      "Ciências Biológicas",
+      "Ciências Biológicas ênfase Biotecnologia e Produção",
+      "Ciências Biológicas ênfase Gestão Ambiental",
+      "Engenharia de Materiais",
+      "Engenharia de Produção",
+      "Engenharia Metalúrgica",
+      "Farmácia",
+      "Tecnologia em Análise e Desenvolvimento de Sistemas",
+      "Tecnologia em Construção Naval",
+      "Tecnologia em Polímeros"
+    ],
+    "Cabo Frio": [
+      "Ciências Ambientais",
+      "Geografia",
+      "Medicina"
+    ],
+    "São Gonçalo": [
+      "Ciências Biológicas",
+      "Geografia",
+      "História",
+      "Letras - Port / Inglês",
+      "Letras - Port / Literatura",
+      "Matemática",
+      "Pedagogia"
+    ],
+    "Biomédico I – Maracanã": [
+      "Ciências Biológicas",
+      "Medicina"
+    ],
+    "EaD – Consórcio Cederj": [
+      "Ciências Biológicas",
+      "Geografia",
+      "Pedagogia"
+    ],
+    "Duque de Caxias": [
+      "Cinema e Audiovisual",
+      "Geografia",
+      "Matemática",
+      "Pedagogia"
+    ],
+    "Lapa – ESDI": [
+      "Design"
+    ],
+    "Biomédico II – Vila Isabel": [
+      "Enfermagem",
+      "Odontologia"
+    ],
+    "Nova Friburgo": [
+      "Engenharia de Computação",
+      "Engenharia Mecânica"
+    ],
+    "Resende": [
+      "Engenharia de Produção",
+      "Engenharia Mecânica",
+      "Engenharia Química"
+    ],
+    "Teresópolis": [
+      "Turismo"
+    ]
+  };
+  function updateCourseOptions(selected) {
+    const course = profileForm.elements.course;
+    const campus = profileForm.elements.campus.value;
+    const offered = coursesByCampus[campus] || [];
+    const label = !campus ? 'Escolha a unidade primeiro' : offered.length ? 'Não informado' : 'Sem cursos de graduação cadastrados';
+    course.replaceChildren(new Option(label,''), ...offered.map(name => new Option(name,name)));
+    course.disabled = !offered.length;
+    course.value = offered.includes(selected) ? selected : '';
+  }
+  profileForm.elements.campus.onchange = () => updateCourseOptions(profileForm.elements.course.value);
   function showProfileStats() {
     const rows = Object.values(window.studyAccount.items('history'));
     const correct = rows.filter(row => row.ok).length;
@@ -234,19 +371,19 @@
     event.preventDefault();
     if (!user || profileForm.hidden) return;
     const values = Object.fromEntries(new FormData(profileForm));
-    const email = values.email.trim();
-    const changesEmail = email.toLowerCase() !== (user.email || '').toLowerCase();
     const saveButton = profileForm.querySelector('button');
     saveButton.disabled = true;
     try {
-      const update = { data: {display_name: values.name.trim(), birthday: values.birthday || null, intended_course: values.course.trim(), intended_campus: values.campus || null} };
-      if (changesEmail) update.email = email;
-      const {data,error} = await client.auth.updateUser(update, {emailRedirectTo:new URL('./',location.href).href});
+      const intendedCourse = coursesByCampus[values.campus]?.includes(values.course) ? values.course : '';
+      const {data,error} = await client.auth.updateUser({data:{
+        display_name: values.name.trim(), birthday: values.birthday || null,
+        intended_course: intendedCourse, intended_campus: values.campus || null
+      }});
       if (error) throw error;
       user = data.user;
       showProfile();
       openProfile();
-      show(changesEmail ? 'Confira as mensagens de confirmação para trocar o e-mail.' : '');
+      show('');
     } catch {
       show('Não foi possível salvar o perfil. Confira os dados e tente novamente.');
     } finally { saveButton.disabled = false; }
