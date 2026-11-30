@@ -61,7 +61,8 @@
     while (activeDays.has(date--)) streak++;
     const previous = [...new Set([thisWeek-7,...weeks.keys()])].filter(week => week < thisWeek)
       .sort((a,b)=>b-a).map(result);
-    return {streak,current:previous[0],previous,ongoing:result(thisWeek)};
+    const practiceWeek = Array.from({length:7},(_,index)=>activeDays.has(thisWeek+index));
+    return {streak,practiceWeek,current:previous[0],previous,ongoing:result(thisWeek)};
   }
   window.studyCompetitive = {day,monday,levels,summarize};
 })();

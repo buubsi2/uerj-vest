@@ -172,7 +172,7 @@ const book=id=>booksById.get(id);
 function rec(id,n,l=''){const prefix=id+'-'+n;return questionsByKey.get(prefix)||questionsByKey.get(prefix+'-'+l)}
 const pageTrail=[];
 function go(p,remember=true){if(page==='sim'&&p!=='sim'){practiceEssay=null;discardSimulation();}if(p!==page&&filters[page])filters[page].active=false;if(remember&&p!==page)pageTrail.push(page);if(page==='sim'&&p==='quiz'){chosen=null;reveal=false}if(page==='sim'&&p==='disc'){answerMode=responses[discId+'-'+dq]?.mode||'text';discReveal=false}page=p;if(p==='sim')restoreSimQuestion();render();window.scrollTo({top:0,behavior:'instant'})}function drawNav(){const html=nav.map(([p,g,t])=>btn(`<span class="glyph">${g}</span><span>${t}</span>`,'page:'+p,'navbtn '+((p===page||(p==='home'&&['quiz','disc'].includes(page)))?'active':''))).join('');$('side').innerHTML='<div class="side-label">Seu espaço de estudos</div>'+html+'<div class="asidefoot">UERJ·VEST<br>Projeto independente, não oficial.</div>';$('bottom').innerHTML='<span class="bottom-brand">UERJ·VEST</span>'+html}
-function counts(){let a=Object.values(history);return [a.length,a.filter(x=>x.ok).length,a.length?Math.round(a.filter(x=>x.ok).length/a.length*100):0]}function statCards(){let [a,b,c]=counts();return `<div class="stats"><div class="card"><div class="big">${a}</div><div class="small">Respondidas</div></div><div class="card"><div class="big" style="color:var(--green)">${b}</div><div class="small">Acertos</div></div><div class="card"><div class="big" style="color:var(--accent)">${a?c+'%':'—'}</div><div class="small">Aproveitamento</div></div></div>`}function progress(b){let n=bookQuestions(b).map(n=>rec(b.id,n,lang)).filter(r=>r&&(b.n===60?history[key(r)]:responses[key(r)]?.submitted)).length;return `<div class="track"><div style="width:${100*n/bookQuestions(b).length}%"></div></div><span class="small">${n} de ${bookQuestions(b).length} respondidas</span>`}
+function counts(){let a=Object.values(history);return [a.length,a.filter(x=>x.ok).length,a.length?Math.round(a.filter(x=>x.ok).length/a.length*100):0]}function statCards(showStreak=false){let [a,b,c]=counts();return `<div class="stats${showStreak?' home-stats':''}">${showStreak?streakCard():''}<div class="card"><div class="big">${a}</div><div class="small">Respondidas</div></div><div class="card"><div class="big" style="color:var(--green)">${b}</div><div class="small">Acertos</div></div><div class="card"><div class="big" style="color:var(--accent)">${a?c+'%':'—'}</div><div class="small">Aproveitamento</div></div></div>`}function progress(b){let n=bookQuestions(b).map(n=>rec(b.id,n,lang)).filter(r=>r&&(b.n===60?history[key(r)]:responses[key(r)]?.submitted)).length;return `<div class="track"><div style="width:${100*n/bookQuestions(b).length}%"></div></div><span class="small">${n} de ${bookQuestions(b).length} respondidas</span>`}
 const disciplines=[
   ['Biologia','🧬'],['Física','⚛'],['Geografia','🌎'],['História','🏛'],
   ['Língua Estrangeira','🌐'],['Língua Portuguesa e Literaturas','📖'],['Matemática','∑'],['Química','⚗']
@@ -190,6 +190,11 @@ function openDiscSubject(subject){
 function studyTile(title,icon,description,action,label,disabled=false){
   return `<div class="card study-tile"><span class="tile-icon" aria-hidden="true">${icon}</span><h2>${esc(title)}</h2><p>${esc(description)}</p>${action?btn(label,action,'btn secondary',disabled):''}</div>`;
 }
+function streakCard(){
+ const {streak,practiceWeek}=window.studyCompetitive.summarize(history,read('simulations',{}));
+ const days=['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'];
+ return `<div class="card streak-card"><div class="big"><span aria-hidden="true">🔥</span> ${streak}</div><div class="small">${streak===1?'Dia seguido':'Dias seguidos'} de estudo</div><ul aria-label="Prática nesta semana">${days.map((name,index)=>`<li aria-label="${name}, ${practiceWeek[index]?'com prática':'sem prática'}"><span aria-hidden="true">${name.slice(0,1)}</span><span class="streak-dot${practiceWeek[index]?' practiced':''}" aria-hidden="true"></span></li>`).join('')}</ul></div>`;
+}
 function home(){
   const objectives=D.books.filter(b=>b.n===60&&b.origin!=='ai').reduce((n,b)=>n+b.n,0);
   const discTotal=discBooksFor('').reduce((n,b)=>n+bookQuestions(b).length,0);
@@ -197,7 +202,7 @@ function home(){
     const books=discBooksFor(name);
     return studyTile(name,icon,books.length?books.reduce((n,b)=>n+bookQuestions(b).length,0)+' questões discursivas, incluindo '+books.filter(b=>b.origin==='ai').reduce((n,b)=>n+bookQuestions(b).length,0)+' de IA':'Questões em breve',books.length?'subject:'+i:'','Praticar');
   }).join('');
-  return `<div class="hero"><h1>Seu caminho para a UERJ começa aqui.</h1><p>Estude para o vestibular da UERJ com banco de questões, provas anteriores, correções, gabaritos, simulados cronometrados e prática de redação.</p><p><a href="./como-estudar-para-uerj.html">Como estudar de graça para o vestibular da UERJ</a></p></div>${statCards()}
+  return `<div class="hero"><h1>Seu caminho para a UERJ começa aqui.</h1><p>Estude para o vestibular da UERJ com banco de questões, provas anteriores, correções, gabaritos, simulados cronometrados e prática de redação.</p><p><a href="./como-estudar-para-uerj.html">Como estudar de graça para o vestibular da UERJ</a></p></div>${statCards(true)}
     <div class="grid study-tiles home-study-tiles">
     ${studyTile('Questões objetivas','📘',objectives+' questões oficiais e '+D.records.filter(r=>r.origin==='ai'&&book(r.id).n===60).length+' geradas com IA.','page:quiz','Praticar')}
     ${studyTile('Questões discursivas','📝',discTotal+' questões com resposta por texto ou foto.','subject:all','Resolver')}
@@ -664,7 +669,7 @@ function refreshCompetitiveDate(){
  const date=window.studyCompetitive.day(Date.now());
  if(date===competitiveDate)return;
  competitiveDate=date;
- if(page==='competitive')render();
+ if(page==='competitive'||page==='home')render();
 }
 setInterval(refreshCompetitiveDate,1000);
 document.addEventListener('visibilitychange',refreshCompetitiveDate);
