@@ -230,132 +230,111 @@
       window.studyAccount.items('history'), window.studyAccount.items('simulations')
     ).current.rank;
   }
-  const coursesByCampus = {
-    "Maracanã": [
-      "Administração",
-      "Arqueologia",
-      "Artes Visuais",
-      "Ciência da Computação",
-      "Ciências Atuariais",
-      "Ciências Contábeis",
-      "Ciências Econômicas",
-      "Ciências Sociais",
-      "Comunicação Social",
-      "Direito",
-      "Educação Física",
-      "Engenharia Ambiental e Sanitária",
-      "Engenharia Cartográfica",
-      "Engenharia Civil",
-      "Engenharia de Energias Renováveis",
-      "Engenharia de Produção",
-      "Engenharia Elétrica",
-      "Engenharia Mecânica",
-      "Engenharia Química",
-      "Estatística",
-      "Filosofia",
-      "Física",
-      "Fisioterapia",
-      "Geografia",
-      "Geologia",
-      "História",
-      "História da Arte",
-      "Jornalismo",
-      "Letras",
-      "Letras - Inglês",
-      "Letras - Port / Alemão",
-      "Letras - Port / Espanhol",
-      "Letras - Port / Francês",
-      "Letras - Port / Grego",
-      "Letras - Port / Italiano",
-      "Letras - Port / Japonês",
-      "Letras - Port / Latim",
-      "Letras - Port / Literatura",
-      "Matemática",
-      "Nutrição",
-      "Oceanografia",
-      "Pedagogia",
-      "Psicologia",
-      "Química",
-      "Relações Internacionais",
-      "Relações Públicas",
-      "Serviço Social",
-      "Turismo"
-    ],
-    "Petrópolis": [
-      "Arquitetura e Urbanismo"
-    ],
-    "Zona Oeste – Campo Grande": [
-      "Ciência da Computação",
-      "Ciências Biológicas",
-      "Ciências Biológicas ênfase Biotecnologia e Produção",
-      "Ciências Biológicas ênfase Gestão Ambiental",
-      "Engenharia de Materiais",
-      "Engenharia de Produção",
-      "Engenharia Metalúrgica",
-      "Farmácia",
-      "Tecnologia em Análise e Desenvolvimento de Sistemas",
-      "Tecnologia em Construção Naval",
-      "Tecnologia em Polímeros"
-    ],
-    "Cabo Frio": [
-      "Ciências Ambientais",
-      "Geografia",
-      "Medicina"
-    ],
-    "São Gonçalo": [
-      "Ciências Biológicas",
-      "Geografia",
-      "História",
-      "Letras - Port / Inglês",
-      "Letras - Port / Literatura",
-      "Matemática",
-      "Pedagogia"
-    ],
-    "Biomédico I – Maracanã": [
-      "Ciências Biológicas",
-      "Medicina"
-    ],
-    "EaD – Consórcio Cederj": [
-      "Ciências Biológicas",
-      "Geografia",
-      "Pedagogia"
-    ],
-    "Duque de Caxias": [
-      "Cinema e Audiovisual",
-      "Geografia",
-      "Matemática",
-      "Pedagogia"
-    ],
-    "Lapa – ESDI": [
-      "Design"
-    ],
-    "Biomédico II – Vila Isabel": [
-      "Enfermagem",
-      "Odontologia"
-    ],
-    "Nova Friburgo": [
-      "Engenharia de Computação",
-      "Engenharia Mecânica"
-    ],
-    "Resende": [
-      "Engenharia de Produção",
-      "Engenharia Mecânica",
-      "Engenharia Química"
-    ],
-    "Teresópolis": [
-      "Turismo"
-    ]
-  };
+  const intendedCourses = [
+    "Administração",
+    "Arqueologia",
+    "Arquitetura e Urbanismo",
+    "Artes Visuais",
+    "Ciência da Computação",
+    "Ciência da Computação – Zona Oeste",
+    "Ciências Ambientais",
+    "Ciências Atuariais",
+    "Ciências Biológicas",
+    "Ciências Biológicas – São Gonçalo",
+    "Ciências Biológicas – Zona Oeste",
+    "Ciências Biológicas ênfase Biotecnologia e Produção",
+    "Ciências Biológicas ênfase Biotecnologia e Produção – Zona Oeste",
+    "Ciências Biológicas ênfase Gestão Ambiental",
+    "Ciências Biológicas ênfase Gestão Ambiental – Zona Oeste",
+    "Ciências Contábeis",
+    "Ciências Econômicas",
+    "Ciências Sociais",
+    "Cinema e Audiovisual",
+    "Cinema e Audiovisual (licenciatura)",
+    "Cinema e Audiovisual (licenciatura) – Duque de Caxias",
+    "Comunicação Social",
+    "Design",
+    "Direito",
+    "Educação Física",
+    "Enfermagem",
+    "Engenharia Ambiental e Sanitária",
+    "Engenharia Cartográfica",
+    "Engenharia Civil",
+    "Engenharia de Computação",
+    "Engenharia de Computação – Nova Friburgo",
+    "Engenharia de Energias Renováveis",
+    "Engenharia de Materiais",
+    "Engenharia de Materiais – Zona Oeste",
+    "Engenharia de Produção",
+    "Engenharia de Produção – Resende",
+    "Engenharia de Produção – Zona Oeste",
+    "Engenharia Elétrica",
+    "Engenharia Mecânica",
+    "Engenharia Mecânica – Nova Friburgo",
+    "Engenharia Mecânica – Resende",
+    "Engenharia Metalúrgica",
+    "Engenharia Metalúrgica – Zona Oeste",
+    "Engenharia Química",
+    "Engenharia Química – Resende",
+    "Estatística",
+    "Farmácia",
+    "Farmácia – Zona Oeste",
+    "Filosofia",
+    "Física",
+    "Fisioterapia",
+    "Geografia",
+    "Geografia – Cabo Frio",
+    "Geografia (licenciatura)",
+    "Geografia (licenciatura) – Duque de Caxias",
+    "Geografia (licenciatura) – São Gonçalo",
+    "Geologia",
+    "História",
+    "História – São Gonçalo",
+    "História da Arte",
+    "Jornalismo",
+    "Letras",
+    "Letras - Inglês",
+    "Letras - Port / Alemão",
+    "Letras - Port / Espanhol",
+    "Letras - Port / Francês",
+    "Letras - Port / Grego",
+    "Letras - Port / Inglês",
+    "Letras - Port / Italiano",
+    "Letras - Port / Japonês",
+    "Letras - Port / Latim",
+    "Letras - Port / Literatura",
+    "Letras (licenciatura)",
+    "Letras (licenciatura) – São Gonçalo",
+    "Matemática",
+    "Matemática (licenciatura)",
+    "Matemática (licenciatura) – Duque de Caxias",
+    "Matemática (licenciatura) – São Gonçalo",
+    "Medicina",
+    "Medicina – Cabo Frio",
+    "Nutrição",
+    "Oceanografia",
+    "Odontologia",
+    "Pedagogia",
+    "Pedagogia – Duque de Caxias",
+    "Pedagogia – São Gonçalo",
+    "Psicologia",
+    "Química",
+    "Relações Internacionais",
+    "Relações Públicas",
+    "Serviço Social",
+    "Tecnologia em Análise e Desenvolvimento de Sistemas",
+    "Tecnologia em Análise e Desenvolvimento de Sistemas – Zona Oeste",
+    "Tecnologia em Construção Naval",
+    "Tecnologia em Construção Naval – Zona Oeste",
+    "Tecnologia em Polímeros",
+    "Turismo"
+  ];
   function updateCourseOptions(selected) {
     const course = profileForm.elements.course;
-    const campus = profileForm.elements.campus.value;
-    const offered = coursesByCampus[campus] || [];
-    const label = !campus ? 'Escolha a unidade primeiro' : offered.length ? 'Não informado' : 'Sem cursos de graduação cadastrados';
-    course.replaceChildren(new Option(label,''), ...offered.map(name => new Option(name,name)));
-    course.disabled = !offered.length;
-    course.value = offered.includes(selected) ? selected : '';
+    course.replaceChildren(new Option('Não informado',''), ...intendedCourses.map(name => new Option(name,name)));
+    if (selected && !intendedCourses.includes(selected)) course.add(new Option(selected,selected));
+    course.value = selected || '';
   }
-  profileForm.elements.campus.onchange = () => updateCourseOptions(profileForm.elements.course.value);
   function showProfileStats() {
     const rows = Object.values(window.studyAccount.items('history'));
     const correct = rows.filter(row => row.ok).length;
@@ -387,7 +366,7 @@
     const saveButton = profileForm.querySelector('button');
     saveButton.disabled = true;
     try {
-      const intendedCourse = coursesByCampus[values.campus]?.includes(values.course) ? values.course : '';
+      const intendedCourse = intendedCourses.includes(values.course) || values.course === user.user_metadata?.intended_course ? values.course || '' : '';
       const {data,error} = await client.auth.updateUser({data:{
         display_name: values.name.trim(), birthday: values.birthday || null,
         intended_course: intendedCourse, intended_campus: values.campus || null
