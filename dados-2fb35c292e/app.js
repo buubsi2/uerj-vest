@@ -527,7 +527,19 @@ function flashCardsPage(){
  return `<h1>Flash-cards</h1><p>Tente responder antes de revelar a resposta.</p><div class="grid">${flashCards.map(([subject,question,answer])=>`<section class="card">${tag(subject)}<h2>${esc(question)}</h2><details><summary>Revelar resposta</summary><p>${esc(answer)}</p></details></section>`).join('')}</div>`;
 }
 function miniLessonsPage(){
- return '<h1>Mini videoaulas</h1><section class="card"><p>Nenhuma videoaula disponível por enquanto.</p></section>';
+ return `<h1>Mini videoaulas</h1><section class="card" style="max-width:760px">
+ ${tag('Matemática · 1 min')}<h2>As quatro operações</h2>
+ <p>Veja quando somar, subtrair, multiplicar ou dividir e resolva um desafio no final.</p>
+ <video controls playsinline preload="none" width="960" height="540" style="width:100%;height:auto;display:block;border-radius:12px" poster="./videoaulas/quatro-operacoes.png" aria-label="As quatro operações">
+ <source src="./videoaulas/quatro-operacoes.mp4" type="video/mp4">
+ <a href="./videoaulas/quatro-operacoes.mp4">Abrir a videoaula</a>
+ </video>
+ <details><summary>Resumo da aula</summary><ul>
+ <li>Soma. Junte 3 lápis com mais 2. Você fica com 5.</li>
+ <li>Subtração. Empreste 3 dos seus 7 lápis. Sobram 4.</li>
+ <li>Multiplicação. Com 4 caixas de 3 lápis, você tem 12 lápis ao todo.</li>
+ <li>Divisão. Reparta 12 lápis igualmente entre 4 pessoas. Cada pessoa recebe 3.</li>
+ </ul></details></section>`;
 }
 function saveObjectiveResult(record){
  const id=key(record),time=Date.now();
