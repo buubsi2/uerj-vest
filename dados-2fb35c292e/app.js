@@ -528,11 +528,11 @@ function flashCardsPage(){
 }
 function miniLessonsPage(){
  return `<h1>Mini videoaulas</h1><section class="card" style="max-width:760px">
- ${tag('Matemática · 1 min')}<h2>As quatro operações</h2>
+ ${tag('Matemática · 40 s')}<h2>As quatro operações</h2>
  <p>Veja quando somar, subtrair, multiplicar ou dividir e resolva um desafio no final.</p>
- <video controls playsinline preload="none" width="960" height="540" style="width:100%;height:auto;display:block;border-radius:12px" poster="./videoaulas/quatro-operacoes.png" aria-label="As quatro operações">
- <source src="./videoaulas/quatro-operacoes.mp4" type="video/mp4">
- <a href="./videoaulas/quatro-operacoes.mp4">Abrir a videoaula</a>
+ <video controls playsinline preload="none" width="540" height="960" style="width:min(100%,340px);height:auto;display:block;margin:0 auto;border-radius:12px" poster="./videoaulas/quatro-operacoes-vertical.png" aria-label="As quatro operações">
+ <source src="./videoaulas/quatro-operacoes-vertical.mp4" type="video/mp4">
+ <a href="./videoaulas/quatro-operacoes-vertical.mp4">Abrir a videoaula</a>
  </video>
  <details><summary>Resumo da aula</summary><ul>
  <li>Soma. Junte 3 lápis com mais 2. Você fica com 5.</li>
