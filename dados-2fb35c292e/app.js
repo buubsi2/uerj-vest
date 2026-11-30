@@ -171,7 +171,7 @@ const questionsByKey=new Map(D.records.map(r=>[key(r),r]));
 const book=id=>booksById.get(id);
 function rec(id,n,l=''){const prefix=id+'-'+n;return questionsByKey.get(prefix)||questionsByKey.get(prefix+'-'+l)}
 const pageTrail=[];
-function go(p,remember=true){if(p==='lessons'&&p!==page)lessonSubject='';if(page==='sim'&&p!=='sim'){practiceEssay=null;discardSimulation();}if(p!==page&&filters[page])filters[page].active=false;if(remember&&p!==page)pageTrail.push(page);if(page==='sim'&&p==='quiz'){chosen=null;reveal=false}if(page==='sim'&&p==='disc'){answerMode=responses[discId+'-'+dq]?.mode||'text';discReveal=false}page=p;if(p==='sim')restoreSimQuestion();render();window.scrollTo({top:0,behavior:'instant'})}function drawNav(){const html=nav.map(([p,g,t])=>btn(`<span class="glyph">${g}</span><span>${t}</span>`,'page:'+p,'navbtn '+((p===page||(p==='home'&&['quiz','disc'].includes(page)))?'active':''))).join('');$('side').innerHTML='<div class="side-label">Seu espaço de estudos</div>'+html+'<div class="asidefoot">UERJ·VEST<br>Projeto independente, não oficial.</div>';$('bottom').innerHTML='<span class="bottom-brand">UERJ·VEST</span>'+html}
+function go(p,remember=true){if(['lessons','flash'].includes(p))lessonSubject='';if(page==='sim'&&p!=='sim'){practiceEssay=null;discardSimulation();}if(p!==page&&filters[page])filters[page].active=false;if(remember&&p!==page)pageTrail.push(page);if(page==='sim'&&p==='quiz'){chosen=null;reveal=false}if(page==='sim'&&p==='disc'){answerMode=responses[discId+'-'+dq]?.mode||'text';discReveal=false}page=p;if(p==='sim')restoreSimQuestion();render();window.scrollTo({top:0,behavior:'instant'})}function drawNav(){const html=nav.map(([p,g,t])=>btn(`<span class="glyph">${g}</span><span>${t}</span>`,'page:'+p,'navbtn '+((p===page||(p==='home'&&['quiz','disc'].includes(page)))?'active':''))).join('');$('side').innerHTML='<div class="side-label">Seu espaço de estudos</div>'+html+'<div class="asidefoot">UERJ·VEST<br>Projeto independente, não oficial.</div>';$('bottom').innerHTML='<span class="bottom-brand">UERJ·VEST</span>'+html}
 function counts(){let a=Object.values(history);return [a.length,a.filter(x=>x.ok).length,a.length?Math.round(a.filter(x=>x.ok).length/a.length*100):0]}function statCards(showStreak=false){let [a,b,c]=counts();return `<div class="stats${showStreak?' home-stats':''}">${showStreak?streakCard():''}<div class="card"><div class="big">${a}</div><div class="small">Respondidas</div></div><div class="card"><div class="big" style="color:var(--green)">${b}</div><div class="small">Acertos</div></div><div class="card"><div class="big" style="color:var(--accent)">${a?c+'%':'—'}</div><div class="small">Aproveitamento</div></div></div>`}function progress(b){let n=bookQuestions(b).map(n=>rec(b.id,n,lang)).filter(r=>r&&(b.n===60?history[key(r)]:responses[key(r)]?.submitted)).length;return `<div class="track"><div style="width:${100*n/bookQuestions(b).length}%"></div></div><span class="small">${n} de ${bookQuestions(b).length} respondidas</span>`}
 const disciplines=[
   ['Biologia','🧬'],['Física','⚛'],['Geografia','🌎'],['História','🏛'],
@@ -515,44 +515,61 @@ function sendEssay(){
  practiceEssay=null;go('stats');
 }
 const flashCards=[
- ['Biologia','O que se separa na primeira divisão da meiose?','Os cromossomos homólogos. As cromátides-irmãs se separam na segunda divisão.'],
- ['Química','O que acontece com o pH de uma solução quando a concentração de íons H₃O⁺ aumenta?','O pH diminui, pois pH = −log₁₀[H₃O⁺].'],
- ['Física','Como calcular a aceleração média?','Divida a variação da velocidade pelo intervalo de tempo.'],
- ['Matemática','Como interpretar o coeficiente angular de uma função afim?','É a variação de y para cada unidade de variação de x. Um coeficiente negativo indica uma função decrescente.'],
- ['Linguagens','Como distinguir tese de argumento em um texto?','A tese é a posição defendida. Os argumentos são as razões ou evidências usadas para sustentá-la.'],
- ['Geografia','Qual é a diferença entre escala cartográfica grande e pequena?','Uma escala grande representa uma área menor com mais detalhes. Uma escala pequena cobre uma área maior com menos detalhes.'],
- ['História','Qual a diferença entre uma fonte primária e uma fonte secundária?','A fonte primária oferece evidência direta do objeto estudado. A secundária interpreta ou analisa evidências. A classificação depende da pergunta da pesquisa.']
+ ['Biologia',"Genética",'O que se separa na primeira divisão da meiose?','Os cromossomos homólogos. As cromátides-irmãs se separam na segunda divisão.'],
+ ['Química',"Equilíbrio e pH",'O que acontece com o pH de uma solução quando a concentração de íons H₃O⁺ aumenta?','O pH diminui, pois pH = −log₁₀[H₃O⁺].'],
+ ['Física',"Mecânica",'Como calcular a aceleração média?','Divida a variação da velocidade pelo intervalo de tempo.'],
+ ['Matemática',"Álgebra e funções",'Como interpretar o coeficiente angular de uma função afim?','É a variação de y para cada unidade de variação de x. Um coeficiente negativo indica uma função decrescente.'],
+ ['Português',"Argumentação",'Como distinguir tese de argumento em um texto?','A tese é a posição defendida. Os argumentos são as razões ou evidências usadas para sustentá-la.'],
+ ['Geografia',"Cartografia",'Qual é a diferença entre escala cartográfica grande e pequena?','Uma escala grande representa uma área menor com mais detalhes. Uma escala pequena cobre uma área maior com menos detalhes.'],
+ ['História',"Outros subtópicos",'Qual a diferença entre uma fonte primária e uma fonte secundária?','A fonte primária oferece evidência direta do objeto estudado. A secundária interpreta ou analisa evidências. A classificação depende da pergunta da pesquisa.']
 ];
-function flashCardsPage(){
- return `<h1>Flash-cards</h1><p>Tente responder antes de revelar a resposta.</p><div class="grid">${flashCards.map(([subject,question,answer])=>`<section class="card">${tag(subject)}<h2>${esc(question)}</h2><details><summary>Revelar resposta</summary><p>${esc(answer)}</p></details></section>`).join('')}</div>`;
-}
+
 let lessonSubject='';
-const lessonIcons={'Matemática':'📐','Biologia':'🧬','Química':'🧪','Física':'⚡','Geografia':'🌍','História':'🏛️','Filosofia':'💭','Sociologia':'👥','Linguagens':'📖'};
+const lessonIcons={'Matemática':'📐','Biologia':'🧬','Química':'🧪','Física':'⚡','Geografia':'🌍','História':'🏛️','Filosofia':'💭','Sociologia':'👥','Português':'📖','Literatura':'📚'};
+const lessonSubjects=Object.keys(lessonIcons).sort((a,b)=>a.localeCompare(b,'pt-BR'));
 let lessonTopics;
-function miniLessonsPage(){
- if(!lessonTopics){
-  lessonTopics=new Map();
-  for(const record of D.records){
-   const size=book(record.id)?.n;
-   if((size!==60&&size!==10)||record.lang)continue;
-   const {subject,labels}=classifyQuestion(record,size===60?'quiz':'disc');
-   if(!subject||/estrangeir|^(inglês|espanhol|francês)$/i.test(subject))continue;
-   if(!lessonTopics.has(subject))lessonTopics.set(subject,new Set());
-   for(const label of labels)lessonTopics.get(subject).add(label);
+
+function studyMediaTopics(){
+ if(lessonTopics)return lessonTopics;
+ lessonTopics=new Map(lessonSubjects.map(subject=>[subject,new Set()]));
+ function add(subject,label){
+  lessonTopics.get(subject)?.add(label);
+ }
+ for(const record of D.records){
+  const size=book(record.id)?.n;
+  if((size!==60&&size!==10)||record.lang)continue;
+  const {subject,labels}=classifyQuestion(record,size===60?'quiz':'disc');
+  for(const label of labels){
+   if(subject==='Linguagens'||subject==='Língua Portuguesa e Literaturas'){
+    add(label==='Literatura'?'Literatura':'Português',label);
+   }else add(subject,label);
   }
-  if(!lessonTopics.has('Matemática'))lessonTopics.set('Matemática',new Set());
-  lessonTopics.get('Matemática').add('Aritmética e proporção');
  }
- const sort=(a,b)=>a.localeCompare(b,'pt-BR');
+ add('Matemática','Aritmética e proporção');
+ flashCards.forEach(([subject,topic])=>add(subject,topic));
+ return lessonTopics;
+}
+function flashCardsPage(){return studyMediaPage(true)}
+function miniLessonsPage(){return studyMediaPage(false)}
+function studyMediaPage(isFlash){
+ const topics=studyMediaTopics();
+ const title=isFlash?'Flash-cards':'Mini videoaulas';
  if(!lessonSubject){
-  return `<h1>Mini videoaulas</h1><div class="grid study-tiles">${[...lessonTopics.keys()].sort(sort).map((subject,index)=>
-   studyTile(subject,lessonIcons[subject]||'📚',subject==='Matemática'?'1 videoaula disponível':'', 'lesson-subject:'+index,'Ver subtópicos')).join('')}</div>`;
+  return '<h1>'+title+'</h1><div class="grid study-tiles">'+lessonSubjects.map((subject,index)=>
+   studyTile(subject,lessonIcons[subject],!isFlash&&subject==='Matemática'?'1 videoaula disponível':'','lesson-subject:'+index,'Ver subtópicos')).join('')+'</div>';
  }
- const topics=[...lessonTopics.get(lessonSubject)].sort(sort);
- return `<h1>${esc(lessonSubject)}</h1><div class="lesson-topics">${topics.map(topic=>`<details class="card lesson-topic">
- <summary><span>${esc(topic)}</span><span class="lesson-chevron" aria-hidden="true"></span></summary>
- <div>${lessonSubject==='Matemática'&&topic==='Aritmética e proporção'?arithmeticLesson():'<p>Ainda não há vídeo para este subtópico.</p>'}</div>
- </details>`).join('')}</div>`;
+ const labels=[...topics.get(lessonSubject)].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+ const items=labels.map(topic=>{
+  const entries=flashCards.filter(([subject,label])=>subject===lessonSubject&&label===topic);
+  let content;
+  if(isFlash){
+   content=entries.length?entries.map(([,,question,answer])=>'<h2>'+esc(question)+'</h2><details><summary>Revelar resposta</summary><p>'+esc(answer)+'</p></details>').join(''):'<p>Ainda não há flash-cards para este subtópico.</p>';
+  }else{
+   content=lessonSubject==='Matemática'&&topic==='Aritmética e proporção'?arithmeticLesson():'<p>Ainda não há vídeo para este subtópico.</p>';
+  }
+  return '<details class="card lesson-topic"><summary><span>'+esc(topic)+'</span><span class="lesson-chevron" aria-hidden="true"></span></summary><div>'+content+'</div></details>';
+ });
+ return '<h1>'+esc(lessonSubject)+'</h1><div class="lesson-topics">'+(items.join('')||'<p>Ainda não há subtópicos cadastrados para esta matéria.</p>')+'</div>';
 }
 function arithmeticLesson(){
  return `${tag('40 s')}<h2>As quatro operações</h2>
@@ -673,7 +690,7 @@ function simPage(){
 let lastRenderedPage;
 function render(){const changed=lastRenderedPage!==page;lastRenderedPage=page;$('main').classList.toggle('page-enter',changed);drawNav();window.renderStudyPalette?.();$('main').innerHTML=(['home','essay'].includes(page)?'':`<div class="row" style="margin-bottom:12px">${btn('← Voltar','studyback','btn outline')}</div>`)+((page==='quiz'||page==='disc')?filterPanel(page):'')+((page==='quiz'||page==='disc')&&!filtered(page).length?'':({home,quiz,disc,essay,sim:simPage,flash:flashCardsPage,lessons:miniLessonsPage,stats:statsPage,competitive:competitivePage,download:downloadPage}[page])())+`<div class="footer">UERJ·VEST · aplicação independente. Imagens: cadernos enviados pelo estudante. Correções: materiais da UERJ e resumos de estudo identificados.</div>`;}
 function openBook(id){for(const f of Object.values(filters)){f.active=false;f.year='';f.topic='';f.subject='';}let b=book(id);if(b.n===60){bookId=id;setLanguage();q=bookQuestions(b)[0];chosen=null;reveal=false;go('quiz')}else{discId=id;dq=bookQuestions(b)[0];answerMode=responses[id+'-'+dq]?.mode||(photos.has(id+'-'+dq)?'photo':'text');discReveal=false;go('disc')}}function setLanguage(){const allowed=book(bookId).langs||defaultLangs;if(!allowed.includes(lang))lang='Inglês'}function setQ(n){q=bookQuestions(book(bookId)).includes(n)?n:bookQuestions(book(bookId))[0];chosen=null;reveal=false;zoom=false;render();window.scrollTo({top:0,behavior:'instant'})}function setDQ(n){dq=bookQuestions(book(discId)).includes(n)?n:bookQuestions(book(discId))[0];discReveal=false;answerMode=responses[discId+'-'+dq]?.mode||(photos.has(discId+'-'+dq)?'photo':'text');zoom=false;render();window.scrollTo({top:0,behavior:'instant'})}
-document.addEventListener('click',e=>{let x=e.target.closest('[data-act]');if(!x||x.disabled)return;let [a,v]=x.dataset.act.split(':');let r=studyRecord();switch(a){case'lesson-subject':lessonSubject=[...lessonTopics.keys()].sort((a,b)=>a.localeCompare(b,'pt-BR'))[Number(v)];render();window.scrollTo(0,0);return;case'competitive-retry':topWeek='';render();return;case'essay-practice-start':startEssay();return;case'essay-practice-mode':practiceEssay.mode=v;render();return;case'essay-practice-send':sendEssay();return;case'essay-practice-cancel':practiceEssay=null;render();return;case'simstart':startSimulation(v);return;case'install':installStudy(v);return;case'filter-step':filterStep(+v);return;case'filter-close':filters[page].active=false;render();return;case'simreset':resetSimulation();return;case'studyback':if(page==='lessons'&&lessonSubject){lessonSubject='';render();window.scrollTo(0,0);return}backFromStudy();return;case'simresume':simMenu=false;simChoosingSubject=false;go('sim');return;case'subject':openDiscSubject(v==='all'?'':disciplines[Number(v)][0]);return;case'simlaunch':launchSimulation(v);return;case'simobj':startSimulation('subject',simSubjects[Number(v)]);return;case'simdisc':if(confirmNewSimulation())startSimulation('disc',disciplines[Number(v)][0]);return;case'simback':simChoosingSubject=false;go('sim');return;case'simstep':moveSimulation(+v);return;case'simfinish':if(!simRun.finished){simRun.finishedAt=Date.now();simRun.finished=true;const attempts=read('simulations',{});attempts[simRun.id]={...simRun};write('simulations',attempts)}simReview=false;persistSimulation();go('sim');return;case'simreview':simReview=true;moveSimulation(simRun.index);return;case'simnew':simRun=null;simMenu=false;simReview=false;simChoosingSubject=false;persistSimulation();go('sim');return;case'page':go(v);return;case'open':openBook(v);return;case'focus':openFocus();return;case'q':setQ(+v);return;case'dq':setDQ(+v);return;case'pick':chosen=v;reveal=false;render();return;case'confirm':if(chosen&&page==='sim'){simRun.answers[key(r)]={chosen,ok:chosen===r.answer,time:Date.now()};persistSimulation();render();return}if(chosen){saveObjectiveResult(r);reveal=true;render();document.querySelector('.feedback')?.scrollIntoView({block:'nearest',behavior:'smooth'})}return;case'redo':chosen=null;reveal=false;break;case'review':reveal=true;break;case'fav':favorites[key(r)]=!favorites[key(r)];write('fav',favorites);break;case'zoom':zoom=!zoom;break;case'mode':answerMode=v;break;case'essaymode':essayMode=v;break;case'removephoto':changePhoto(photoKey(),null);return;case'discconfirm':saveDiscAnswer(r,{submitted:true,mode:answerMode});if(page!=='sim')discReveal=true;break;case'discreview':discReveal=true;break;case'saveessay':$('essayStatus').textContent=write('drafts',drafts)?'Rascunho salvo.':'Não foi possível salvar o texto no navegador.';return;case'clearessay':if(!confirm('Apagar este rascunho?'))return;drafts[essayYear]='';write('drafts',drafts);break;case'clearhistory':if(!confirm('Limpar histórico de respostas objetivas?'))return;history={};write('history',history);break;case'jump':{filters.quiz.active=false;let rr=D.records.find(y=>key(y)===v);if(rr){bookId=rr.id;q=rr.q;if(rr.lang)lang=rr.lang;setLanguage();chosen=null;reveal=!!history[v];go('quiz')}return}}render()});
+document.addEventListener('click',e=>{let x=e.target.closest('[data-act]');if(!x||x.disabled)return;let [a,v]=x.dataset.act.split(':');let r=studyRecord();switch(a){case'lesson-subject':lessonSubject=lessonSubjects[Number(v)];render();window.scrollTo(0,0);return;case'competitive-retry':topWeek='';render();return;case'essay-practice-start':startEssay();return;case'essay-practice-mode':practiceEssay.mode=v;render();return;case'essay-practice-send':sendEssay();return;case'essay-practice-cancel':practiceEssay=null;render();return;case'simstart':startSimulation(v);return;case'install':installStudy(v);return;case'filter-step':filterStep(+v);return;case'filter-close':filters[page].active=false;render();return;case'simreset':resetSimulation();return;case'studyback':if(['lessons','flash'].includes(page)&&lessonSubject){lessonSubject='';render();window.scrollTo(0,0);return}backFromStudy();return;case'simresume':simMenu=false;simChoosingSubject=false;go('sim');return;case'subject':openDiscSubject(v==='all'?'':disciplines[Number(v)][0]);return;case'simlaunch':launchSimulation(v);return;case'simobj':startSimulation('subject',simSubjects[Number(v)]);return;case'simdisc':if(confirmNewSimulation())startSimulation('disc',disciplines[Number(v)][0]);return;case'simback':simChoosingSubject=false;go('sim');return;case'simstep':moveSimulation(+v);return;case'simfinish':if(!simRun.finished){simRun.finishedAt=Date.now();simRun.finished=true;const attempts=read('simulations',{});attempts[simRun.id]={...simRun};write('simulations',attempts)}simReview=false;persistSimulation();go('sim');return;case'simreview':simReview=true;moveSimulation(simRun.index);return;case'simnew':simRun=null;simMenu=false;simReview=false;simChoosingSubject=false;persistSimulation();go('sim');return;case'page':go(v);return;case'open':openBook(v);return;case'focus':openFocus();return;case'q':setQ(+v);return;case'dq':setDQ(+v);return;case'pick':chosen=v;reveal=false;render();return;case'confirm':if(chosen&&page==='sim'){simRun.answers[key(r)]={chosen,ok:chosen===r.answer,time:Date.now()};persistSimulation();render();return}if(chosen){saveObjectiveResult(r);reveal=true;render();document.querySelector('.feedback')?.scrollIntoView({block:'nearest',behavior:'smooth'})}return;case'redo':chosen=null;reveal=false;break;case'review':reveal=true;break;case'fav':favorites[key(r)]=!favorites[key(r)];write('fav',favorites);break;case'zoom':zoom=!zoom;break;case'mode':answerMode=v;break;case'essaymode':essayMode=v;break;case'removephoto':changePhoto(photoKey(),null);return;case'discconfirm':saveDiscAnswer(r,{submitted:true,mode:answerMode});if(page!=='sim')discReveal=true;break;case'discreview':discReveal=true;break;case'saveessay':$('essayStatus').textContent=write('drafts',drafts)?'Rascunho salvo.':'Não foi possível salvar o texto no navegador.';return;case'clearessay':if(!confirm('Apagar este rascunho?'))return;drafts[essayYear]='';write('drafts',drafts);break;case'clearhistory':if(!confirm('Limpar histórico de respostas objetivas?'))return;history={};write('history',history);break;case'jump':{filters.quiz.active=false;let rr=D.records.find(y=>key(y)===v);if(rr){bookId=rr.id;q=rr.q;if(rr.lang)lang=rr.lang;setLanguage();chosen=null;reveal=!!history[v];go('quiz')}return}}render()});
 document.addEventListener('input',event=>{
  const input=event.target;
  if(input.id!=='sim-mix'&&input.id!=='study-mix')return;
